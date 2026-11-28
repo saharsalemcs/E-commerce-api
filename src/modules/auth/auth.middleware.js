@@ -37,3 +37,23 @@ export const authenticate = async (req, _res, next) => {
   req.user = currentUser;
   next();
 };
+
+export const authorize = (...allowedRoles) => {
+  if (allowedRoles.length === 0) {
+    throw new Error("authorize() requires at least one role!");
+  }
+
+  return (req, _res, next) => {
+    if (!req.user) {
+      return next(new AppError("Authentication required", 401));
+    }
+
+    if (!allowedRoles.includes(req.user.role)) {
+      return next(
+        new AppError("You don't have permission to perform this action", 403),
+      );
+    }
+
+    next();
+  };
+};
