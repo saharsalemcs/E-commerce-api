@@ -7,8 +7,9 @@
     "node": ">=22.0.0"
   },
   "scripts": {
-    "start": "node src/server.js",
     "dev": "nodemon src/server.js",
+    "start": "node src/server.js",
+    "seed:admin": "node scripts/seed-admin.js",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "format": "prettier --write ."

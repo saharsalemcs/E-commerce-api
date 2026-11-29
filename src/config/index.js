@@ -66,6 +66,12 @@ const config = Object.freeze({
     jwtSecret: env.JWT_SECRET,
     expiresIn: env.JWT_EXPIRES_IN,
   }),
+  admin: Object.freeze({
+    name: env.ADMIN_NAME,
+    email: env.ADMIN_EMAIL,
+    phone: env.ADMIN_PHONE,
+    password: env.ADMIN_PASSWORD,
+  }),
 });
 
 export default config;

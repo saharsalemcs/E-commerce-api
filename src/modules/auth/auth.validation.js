@@ -4,7 +4,7 @@ import { EGYPT_PHONE_REGEX } from "../../common/validators/common.js";
 
 const PASSWORD_MIN_LENGTH = 8;
 
-const newPasswordSchema = z
+export const newPasswordSchema = z
   .string()
   .min(
     PASSWORD_MIN_LENGTH,
