@@ -37,6 +37,11 @@ const envSchema = z.object({
       /^[1-9]\d*(s|m|h|d)$/,
       "Use a number with a unit, e.g. 30m, 1h, 1d, 7d",
     ),
+
+  ADMIN_NAME: z.string().optional(),
+  ADMIN_EMAIL: z.string().optional(),
+  ADMIN_PHONE: z.string().optional(),
+  ADMIN_PASSWORD: z.string().optional(),
 });
 
 const result = envSchema.safeParse(process.env);
