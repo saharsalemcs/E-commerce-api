@@ -47,12 +47,13 @@ Legend: **Req** = required. Money is `Number` (integer piasters). Every collecti
 | `passwordResetTokenHash` | String | no | `select: false` | hash only, cleared after use |
 | `passwordResetExpiresAt` | Date | no | `select: false` | short expiry |
 | `addresses` | [Address] | no | embedded, max 10 | see 2.2 |
+| `adminLock` | ObjectId | no | `select: false` | internal, written by role and status changes to cause a write conflict |
 
 Indexes: `{ email: 1 }` unique; `{ role: 1, isActive: 1 }`.
 
 Notes:
 - One document per person, customer or staff. Register always creates `customer`.
-- The `{ role, isActive }` index supports the "at least one active admin" check.
+- The `{ role, isActive }` index supports finding admins and filtering the staff list by role.
 
 ### 2.2 Address (embedded in `users.addresses`)
 
@@ -281,7 +282,7 @@ Notes:
 - Values: `admin`, `catalog_manager`, `order_operator`, `customer`; default `customer`. Register always creates `customer`; only an admin changes roles.
 - **Why one field:** the brief gives every user exactly one role, and a single enum makes the authorization check a simple "role in allowed list". An array of roles or a separate Role/Permission collection solves a problem the MVP does not have (combined roles, editable permissions).
 - **Freshness:** the auth middleware already loads the user (to check `isActive` and `passwordChangedAt`), so authorization uses the role **from the database**, not a role copied into the token. A demotion or deactivation takes effect on the next request.
-- **At least one active admin:** checked in the service with the `{ role, isActive }` index before any demotion or deactivation of an admin.
+- **At least one active admin:** an admin cannot demote or deactivate themselves, and every role or status change runs in a transaction that also writes to the acting admin (`adminLock`), so two admins cannot remove each other at the same time (see `docs/decisions/phase-2.md`, P2-T05).
 
 ### 3.4 Inventory adjustments: no separate collection, written to the AuditLog
 - Each adjustment is one AuditLog entry with `action: "inventory.adjusted"`, `entityType: "variant"`, `entityId`, `reason` (`initial_stock`, `restock`, `damaged`, `lost`, `correction`), and `changes` / `metadata` holding the signed change, the before/after stock, and the optional note.

@@ -57,6 +57,30 @@ Script: `scripts/seed-admin.js`, run with `npm run seed:admin`.
 - `personNameSchema`, `emailSchema` and `phoneSchema` are defined once in `src/common/validators/common.js` and used by register, login (email) and the seed. `newPasswordSchema` stays in `src/modules/auth/auth.validation.js`.
 *Why:* one place to change a rule, and later tasks that accept the same fields reuse them.
 
+## Staff management and pagination (P2-T05, 2026-11-29)
+
+### Pagination convention (every list endpoint)
+Helper: `paginate()` and `paginationQuerySchema` in `src/common/utils/pagination.js`.
+- **Query params:** `page` (default 1) and `limit` (default 20, maximum 100).
+- **Invalid values** (`page=0`, `limit=abc`, decimals, negatives) are `400`. **A `limit` above the maximum is capped**, not rejected.
+*Why:* a value that makes no sense is a client bug and should be visible; asking for "too many" has an obvious safe answer.
+- **Response:** `data.<resourceName>` is the array, `meta` is `{ page, limit, total, totalPages }`. A page past the end returns an empty array.
+- **Default order:** newest first (`createdAt`, then `_id` as a tie-breaker).
+*Why:* without a unique tie-breaker, a document can repeat or disappear between pages.
+- **Offset pagination (`skip` / `limit`).**
+*Why:* simple and allows jumping to any page. Cost accepted: deep pages get slower, the count is a second query, and inserts between two requests shift items across pages.
+
+### Staff endpoints
+- **Admin only**, under `/api/v1/admin/users`; `authenticate` and `authorize` are applied to the whole router.
+- **Create** accepts staff roles only (`admin`, `catalog_manager`, `order_operator`) and requires `role`. No password confirmation and no token in the response.
+- **Role change** accepts all four roles, so a staff member can become a customer.
+- **List filters:** `role` (exact) and `email` (partial, case-insensitive, regex input escaped).
+- **Self-demotion and self-deactivation are `409`.** Setting your own current role or `isActive: true` changes nothing and is allowed.
+
+### "At least one active admin"
+- **Role and status changes run in a transaction that first writes to the acting admin** (`adminLock`, filtered by `role: admin` and `isActive: true`), then updates the target. If the actor is no longer an active admin, the request gets `403`.
+*Why:* with only the self-check, two admins demoting each other at the same time would both succeed and leave no admin. Both transactions now write the same documents, so one gets a write conflict, is retried and fails the actor filter. Counting admins first would not help, because both transactions would count from their own snapshot. Cost accepted: one extra write and an internal field on the User.
+
 ## Open (the learner decides during `/plan-task`)
 - The exact reset-password flow.
 - Transactions versus compensating steps for order creation.

@@ -47,6 +47,7 @@ erDiagram
         date passwordChangedAt "tokens issued before this are rejected"
         string passwordResetTokenHash "select: false, optional"
         date passwordResetExpiresAt "select: false, optional"
+        ObjectId adminLock "select: false, internal, optional"
         USER__ADDRESS[] addresses "embedded, max 10"
     }
 
@@ -227,7 +228,7 @@ erDiagram
 | Collection | Index | Why |
 |---|---|---|
 | users | `{ email: 1 }` unique | login lookup, no duplicate accounts |
-| users | `{ role: 1, isActive: 1 }` | staff list, "at least one active admin" count |
+| users | `{ role: 1, isActive: 1 }` | staff list filtered by role, finding admins |
 | categories | `{ slug: 1 }` unique; `{ name: 1 }` unique, case-insensitive | URL lookup, no duplicate names |
 | products | `{ slug: 1 }` unique | detail by slug |
 | products | `{ categoryId: 1, isActive: 1 }` | listing by category; block hard-delete of a used category |
