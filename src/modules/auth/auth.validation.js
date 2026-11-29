@@ -1,6 +1,10 @@
 import bcrypt from "bcryptjs";
 import { z } from "zod";
-import { EGYPT_PHONE_REGEX } from "../../common/validators/common.js";
+import {
+  emailSchema,
+  personNameSchema,
+  phoneSchema,
+} from "../../common/validators/common.js";
 
 const PASSWORD_MIN_LENGTH = 8;
 
@@ -15,20 +19,9 @@ export const newPasswordSchema = z
 
 export const registerBodySchema = z
   .strictObject({
-    name: z
-      .string()
-      .trim()
-      .min(2, "Name must be at least 2 characters")
-      .max(40, "Name must be at most 40 characters"),
-    email: z
-      .string()
-      .trim()
-      .toLowerCase()
-      .pipe(z.email("Invalid email address")),
-    phone: z
-      .string()
-      .trim()
-      .regex(EGYPT_PHONE_REGEX, "Invalid Egyptian phone number"),
+    name: personNameSchema,
+    email: emailSchema,
+    phone: phoneSchema,
     password: newPasswordSchema,
     passwordConfirm: z.string(),
   })
@@ -43,6 +36,6 @@ export const registerBodySchema = z
   });
 
 export const loginBodySchema = z.strictObject({
-  email: z.string().trim().toLowerCase().pipe(z.email("Invalid email address")),
+  email: emailSchema,
   password: z.string().min(1, "Password is required"),
 });

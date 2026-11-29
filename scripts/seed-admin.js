@@ -1,5 +1,9 @@
 import { z } from "zod";
-import { EGYPT_PHONE_REGEX } from "../src/common/validators/common.js";
+import {
+  emailSchema,
+  personNameSchema,
+  phoneSchema,
+} from "../src/common/validators/common.js";
 import { newPasswordSchema } from "../src/modules/auth/auth.validation.js";
 import config from "../src/config/index.js";
 import { connectDB, disconnectDB } from "../src/config/database.js";
@@ -8,16 +12,9 @@ import { ROLES } from "../src/common/constants/roles.js";
 import { hashPassword } from "../src/common/utils/password.js";
 
 const adminSchema = z.object({
-  name: z
-    .string()
-    .trim()
-    .min(2, "Name must be at least 2 characters")
-    .max(40, "Name must be at most 40 characters"),
-  email: z.string().trim().toLowerCase().pipe(z.email("Invalid email address")),
-  phone: z
-    .string()
-    .trim()
-    .regex(EGYPT_PHONE_REGEX, "Invalid Egyptian phone number"),
+  name: personNameSchema,
+  email: emailSchema,
+  phone: phoneSchema,
   password: newPasswordSchema,
 });
 
@@ -60,7 +57,6 @@ async function seedAdmin() {
     if (existingUser?.role === ROLES.ADMIN) {
       console.log(
         `Admin already exists (${existingUser.email}). Nothing to do.`,
-        { cause: err },
       );
     } else if (existingUser) {
       throw new Error(
