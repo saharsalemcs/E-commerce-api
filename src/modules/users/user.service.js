@@ -1,0 +1,126 @@
+// Business rules for user management (P2-T05).
+// Nothing here knows about `req` or `res`: input is already validated, and
+// failures are thrown as AppError for the error middleware to handle.
+import mongoose from "mongoose";
+import AppError from "../../common/errors/AppError.js";
+import { ROLES } from "../../common/constants/roles.js";
+import { escapeRegex } from "../../common/utils/escapeRegex.js";
+import { paginate } from "../../common/utils/pagination.js";
+import { hashPassword } from "../../common/utils/password.js";
+import { User } from "./user.model.js";
+
+// Creates a staff account. No token is returned: the admin is creating the
+// account for someone else, who logs in with their own credentials.
+export const createStaffUser = async ({
+  name,
+  email,
+  phone,
+  password,
+  role,
+}) => {
+  const passwordHash = await hashPassword(password);
+
+  // No "does this email exist?" query first: the unique index is the real
+  // guarantee, and the error middleware turns its duplicate key error into 409.
+  // The `toJSON` transform of the model removes `passwordHash` from the response.
+  return User.create({ name, email, phone, passwordHash, role });
+};
+
+export const listUsers = async ({ page, limit, role, email }) => {
+  // The filter is built field by field, so only these two can ever be queried.
+  const filter = {};
+  if (role) filter.role = role;
+  // "Contains" search. The input is escaped so it is treated as plain text.
+  // A regex that is not anchored at the start cannot use the email index
+  // efficiently, which is acceptable for a small admin-only list.
+  if (email) filter.email = { $regex: escapeRegex(email) };
+
+  const { items, meta } = await paginate(User, { filter, page, limit });
+
+  return { users: items, meta };
+};
+
+// True when the admin is acting on their own account.
+// ObjectIds are compared as ObjectIds, not as strings: the id in the URL may use
+// uppercase hex letters, which would pass a string comparison as "someone else"
+// and still match the same document in the database.
+const isSameUser = (actorId, targetId) =>
+  new mongoose.Types.ObjectId(targetId).equals(actorId);
+
+// Applies a role or status change made by an admin.
+//
+// Rule: at least one active admin must always exist. Blocking self-demotion is
+// not enough on its own: if admin A demotes admin B while B demotes A, both
+// requests pass authorization before either write happens, and no admin is left.
+//
+// The fix is a transaction that writes to BOTH the acting admin and the target.
+// Two opposite requests then write the same documents, MongoDB reports a write
+// conflict, and one of them is retried. On retry its actor is no longer an
+// active admin, so it fails. Every change that commits was made by a user who
+// stays an active admin, so at least one always exists.
+//
+// `connection.transaction()` commits when the callback succeeds, aborts when it
+// throws, and retries on transient errors. Transactions need a replica set
+// (MongoDB Atlas provides one).
+const updateUserAsAdmin = (actorId, targetId, changes) =>
+  mongoose.connection.transaction(async (session) => {
+    // 1) Lock the actor, but only if they are STILL an active admin.
+    // A plain read would not be enough: reads do not cause write conflicts.
+    // The value must change on every request, otherwise nothing is written.
+    const actor = await User.findOneAndUpdate(
+      { _id: actorId, role: ROLES.ADMIN, isActive: true },
+      { $set: { adminLock: new mongoose.Types.ObjectId() } },
+      // `timestamps: false`: this write is not a real change to the profile,
+      // so it must not move the actor's `updatedAt`.
+      { session, timestamps: false },
+    );
+
+    // The actor lost their admin rights after the request was authorized.
+    if (!actor) {
+      throw new AppError(
+        "You don't have permission to perform this action",
+        403,
+      );
+    }
+
+    // 2) Apply the change to the target. Both writes use the same session, so
+    // they are committed or rolled back together.
+    const user = await User.findByIdAndUpdate(targetId, changes, {
+      session,
+      // Return the document as it is after the update.
+      returnDocument: "after",
+      // Schema validators (like the role enum) are off for updates by default.
+      runValidators: true,
+    });
+
+    // A well-formed id that matches no user. Throwing aborts the transaction.
+    if (!user) {
+      throw new AppError("User not found", 404);
+    }
+
+    return user;
+  });
+
+// Changes a user's role. The new role applies on their next request, because
+// the auth middleware reads the role from the database, not from the token.
+export const changeUserRole = async ({ actorId, targetId, role }) => {
+  // An admin cannot demote themselves (prevents lockout).
+  // Sending the role they already have (admin) changes nothing and is allowed.
+  if (isSameUser(actorId, targetId) && role !== ROLES.ADMIN) {
+    // 409: the request is valid, but it conflicts with a business rule.
+    throw new AppError("You cannot demote your own account", 409);
+  }
+
+  return updateUserAsAdmin(actorId, targetId, { role });
+};
+
+// Activates or deactivates a user. A deactivated user's tokens are rejected by
+// the auth middleware on their next request, and they cannot log in.
+export const changeUserStatus = async ({ actorId, targetId, isActive }) => {
+  // An admin cannot deactivate themselves (prevents lockout).
+  if (isSameUser(actorId, targetId) && !isActive) {
+    throw new AppError("You cannot deactivate your own account", 409);
+  }
+
+  return updateUserAsAdmin(actorId, targetId, { isActive });
+};

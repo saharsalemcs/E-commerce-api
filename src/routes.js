@@ -2,6 +2,7 @@ import express from "express";
 import { sendSuccess } from "./common/utils/response.js";
 import authRouter from "./modules/auth/auth.route.js";
 import userRouter from "./modules/users/user.route.js";
+import userAdminRouter from "./modules/users/user.admin.route.js";
 
 const router = express.Router();
 
@@ -12,5 +13,7 @@ router.get("/health", (req, res) => {
 // One line per module router.
 router.use("/auth", authRouter);
 router.use("/users", userRouter);
+// Staff-only routes live under /admin (API convention).
+router.use("/admin/users", userAdminRouter);
 
 export default router;

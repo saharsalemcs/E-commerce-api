@@ -50,11 +50,18 @@ const userSchema = new mongoose.Schema(
     passwordChangedAt: {
       type: Date,
     },
+    // Internal field with no business meaning. A transaction that changes a
+    // role or status writes a new value here to "lock" the acting admin
+    // (see user.service.js). It is never returned to clients.
+    adminLock: {
+      type: mongoose.Schema.Types.ObjectId,
+      select: false,
+    },
   },
   { timestamps: true },
 );
 
-// Supports the "at least one active admin" check (P2-T05).
+// Supports finding admins and filtering the user list by role (P2-T05).
 userSchema.index({ role: 1, isActive: 1 });
 
 userSchema.set("toJSON", {
