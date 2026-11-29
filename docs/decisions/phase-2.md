@@ -33,6 +33,30 @@ Schema: `registerBodySchema` in `src/modules/auth/auth.validation.js`.
 - **JWT errors:** mapped to `401` in the error middleware. An expired token gets its own message; invalid and not-yet-active tokens share one.
 *Why:* an expired session is normal and the client should simply log in again; other failures do not need to be explained to the caller.
 
+## Role authorization and first-admin seed (P2-T04, 2026-11-29)
+
+### Authorization
+- **`authorize(...roles)`** lives in `src/modules/auth/auth.middleware.js` and always runs after `authenticate`. A role that is not in the list gets `403`; a missing `req.user` gets `401`.
+- **The role is read from the user loaded from the database, not from the token.**
+*Why:* a role change takes effect on the next request, without waiting for the token to expire.
+- **Calling `authorize()` with no roles throws when the routes are loaded.**
+*Why:* it is a programming mistake, and it should stop the app at startup instead of showing up as a wrong response later.
+
+### First-admin seed
+Script: `scripts/seed-admin.js`, run with `npm run seed:admin`.
+- **Credentials** come from `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PHONE` and `ADMIN_PASSWORD` through the config module. The script validates them before connecting; the server does not require them.
+*Why:* only the seed needs them, so a missing value must not stop the server.
+- **If any admin already exists, the script does nothing**, even if that admin is inactive or has a different email. It never updates an existing password.
+*Why:* it creates the first admin only, so running it again is safe. Later staff changes belong to the staff management endpoints (P2-T05).
+- **If `ADMIN_EMAIL` belongs to a user who is not an admin, the script fails** and does not promote that user.
+*Why:* a typo in the environment must not silently give an existing account admin rights.
+- **The unique email index is the final guard:** the script waits for `User.init()` before writing and handles the duplicate key error.
+*Why:* checking first and then creating is not atomic.
+
+### Shared field validation
+- `personNameSchema`, `emailSchema` and `phoneSchema` are defined once in `src/common/validators/common.js` and used by register, login (email) and the seed. `newPasswordSchema` stays in `src/modules/auth/auth.validation.js`.
+*Why:* one place to change a rule, and later tasks that accept the same fields reuse them.
+
 ## Open (the learner decides during `/plan-task`)
 - The exact reset-password flow.
 - Transactions versus compensating steps for order creation.
