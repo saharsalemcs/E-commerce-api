@@ -39,3 +39,7 @@ export const loginBodySchema = z.strictObject({
   email: emailSchema,
   password: z.string().min(1, "Password is required"),
 });
+
+export const forgotPasswordBodySchema = z.strictObject({
+  email: emailSchema,
+});

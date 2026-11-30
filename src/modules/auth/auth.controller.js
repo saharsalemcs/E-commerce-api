@@ -12,3 +12,13 @@ export const loginController = async (req, res) => {
 
   sendSuccess(res, { statusCode: 200, data: { user, token } });
 };
+
+// POST /auth/forgot-password
+export const forgotPasswordController = async (req, res) => {
+  await authService.forgotPassword(req.validated.body.email);
+  sendSuccess(res, {
+    data: {
+      message: "If that email is registered, a reset link has been sent.",
+    },
+  });
+};

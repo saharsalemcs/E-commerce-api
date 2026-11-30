@@ -50,6 +50,14 @@ const userSchema = new mongoose.Schema(
     passwordChangedAt: {
       type: Date,
     },
+    passwordResetTokenHash: {
+      type: String,
+      select: false,
+    },
+    passwordResetExpiresAt: {
+      type: Date,
+      select: false,
+    },
     // Internal field with no business meaning. A transaction that changes a
     // role or status writes a new value here to "lock" the acting admin
     // (see user.service.js). It is never returned to clients.
@@ -67,6 +75,8 @@ userSchema.index({ role: 1, isActive: 1 });
 userSchema.set("toJSON", {
   transform: (_doc, ret) => {
     delete ret.passwordHash;
+    delete ret.passwordResetTokenHash;
+    delete ret.passwordResetExpiresAt;
     delete ret.__v;
     return ret;
   },
