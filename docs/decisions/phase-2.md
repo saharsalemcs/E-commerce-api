@@ -101,6 +101,8 @@ Helper: `paginate()` and `paginationQuerySchema` in `src/common/utils/pagination
 - **`passwordChangedAt` is saved before the new token is signed.**
 *Why:* the auth middleware rejects tokens issued before it, so the new token passes and older ones do not.
 - **Known limit:** `iat` has a precision of one second, so an older token issued in the same second as the change is still accepted.
+- **A password change also clears any pending reset token** (added in P2-T08, 2026-11-30).
+*Why:* a reset email requested before the change must not be able to replace the new password, for example when someone else can read that email.
 
 ## Email and forgot password (P2-T07, 2026-11-30)
 
@@ -122,8 +124,46 @@ Helper: `paginate()` and `paginationQuerySchema` in `src/common/utils/pagination
 - **Known limit:** the `500` can only happen for a registered, active email, and such a request also takes longer, so both can reveal that an account exists. Rate limiting (P2-T08) slows this down but does not remove it.
 - **The plain token is never logged.**
 
+## Reset password (P2-T08, 2026-11-30)
+Endpoint: `POST /auth/reset-password` (public).
+- **Body:** `token`, `newPassword`, `passwordConfirm`. The new password follows the same rules as at register, and a mismatch is reported even when the token is missing.
+- **The token works once.** One `findOneAndUpdate` matches the token hash, the expiry and `isActive`, sets the new password and `passwordChangedAt`, and removes the token fields.
+*Why:* with a separate read and write, two requests with the same token could both succeed.
+- **A wrong, used or expired token, and an inactive user, get the same `400` `Invalid or expired reset token`.**
+*Why:* the response does not tell the caller which condition failed.
+- **No JWT is returned**; the user logs in with the new password. This differs from a password change, which returns a fresh token.
+*Why:* the caller has only proved access to the email, and logging in is one more request.
+- **Old JWTs stop working** through `passwordChangedAt`, with the same one-second limit as a password change.
+- **The new password is hashed before the token is looked up**, so a request with a wrong token also costs a bcrypt hash.
+*Why:* it keeps the check and the write in one operation. Cost accepted: the rate limit is what bounds this cost.
+- **Known limit:** unlike a password change, the new password may be the same as the old one.
+
+## Auth rate limiting (P2-T08, 2026-11-30)
+- **Library: `express-rate-limit`.** The factory `authRateLimiter(limit)` lives in `src/common/middlewares/rateLimit.js`; the auth routes and the password change route attach it.
+- **Limited routes:** `register`, `login`, `forgot-password`, `reset-password` and `PATCH /users/me/password`, each with its own counter.
+*Why:* using up the limit of one route must not block another, and the routes carry different risks.
+- **`PATCH /users/me/password` is counted per user id, not per IP.** The limiter runs after `authenticate`.
+*Why:* with a stolen token, `currentPassword` could be guessed without limit, and changing IP must not give more attempts. Cost accepted: whoever holds the token can use up the real user's allowance for one window.
+- **Limits in one window, per IP unless noted** (config module; the defaults are listed in `.env.example`):
+
+| Route | Config key | Default | Reason |
+|---|---|---|---|
+| `login` | `LOGIN_RATE_LIMIT` | 10 | Room for typing mistakes while slowing password guessing |
+| `register` | `REGISTER_RATE_LIMIT` | 5 | Creating many accounts from one address is not normal use |
+| `forgot-password` | `FORGOT_PASSWORD_RATE_LIMIT` | 3 | Each request can send an email |
+| `reset-password` | `RESET_PASSWORD_RATE_LIMIT` | 5 | Each valid-looking request costs a bcrypt hash |
+| `PATCH /users/me/password` (per user) | `CHANGE_PASSWORD_RATE_LIMIT` | 5 | Room for typing mistakes while slowing guesses of the current password |
+
+- **Window:** `AUTH_RATE_LIMIT_WINDOW_MINUTES`, default 15, allowed 1 to 1440, shared by these routes.
+- **The limiter runs before validation, and every request that reaches the route counts**, successful ones and validation failures included. A malformed or too large JSON body is rejected earlier by `express.json` and is not counted.
+*Why:* a blocked request costs no validation, database or bcrypt work. Cost accepted: a legitimate user who repeats a request uses up the same allowance.
+- **A blocked request gets `429` through the error middleware**, so it has the same shape as other errors. Responses carry the `RateLimit` headers (`draft-8`), not the `X-RateLimit-*` ones.
+- **On the public routes the client is identified by IP, so `TRUST_PROXY` must match the deployment.**
+*Why:* behind a proxy with the wrong value, all users would share the proxy's address and one limit.
+- **Known limits:** counters are kept in memory, so they reset on restart and are not shared between instances. Users behind one public IP share a limit, and an attacker with many IPs is not stopped. There is no account lockout (not in the MVP).
+
 ## Open (the learner decides during `/plan-task`)
-- Whether `PATCH /users/me/password` is rate-limited together with the auth routes (P2-T08).- Transactions versus compensating steps for order creation.
+- Transactions versus compensating steps for order creation.
 - Folder structure details (see `.claude/rules/folder-structure.md`).
 
 ## Libraries
