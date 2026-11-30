@@ -53,4 +53,10 @@ export const resetPasswordBodySchema = z
   .refine((d) => d.newPassword === d.passwordConfirm, {
     message: "Passwords do not match",
     path: ["passwordConfirm"],
+    // Run even when unrelated fields (the token) fail, like register.
+    when: (payload) =>
+      payload.issues.every(
+        (issue) =>
+          !["newPassword", "passwordConfirm"].includes(issue.path?.[0]),
+      ),
   });
