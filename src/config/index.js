@@ -38,6 +38,23 @@ const envSchema = z.object({
       "Use a number with a unit, e.g. 30m, 1h, 1d, 7d",
     ),
 
+  // Base URL put in front of links sent by email. `localhost` is allowed.
+  CLIENT_URL: z.url({
+    protocol: /^https?$/,
+    error: "must be an http:// or https:// URL",
+  }),
+  RESET_TOKEN_EXPIRES_MINUTES: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(60)
+    .default(10),
+
+  RESEND_API_KEY: z
+    .string()
+    .startsWith("re_", { message: "must start with re_" }),
+  EMAIL_FROM: z.string().min(1),
+
   ADMIN_NAME: z.string().optional(),
   ADMIN_EMAIL: z.string().optional(),
   ADMIN_PHONE: z.string().optional(),
@@ -70,6 +87,14 @@ const config = Object.freeze({
   jwt: Object.freeze({
     jwtSecret: env.JWT_SECRET,
     expiresIn: env.JWT_EXPIRES_IN,
+  }),
+  clientUrl: env.CLIENT_URL,
+  passwordReset: Object.freeze({
+    tokenTtlMinutes: env.RESET_TOKEN_EXPIRES_MINUTES,
+  }),
+  email: Object.freeze({
+    resendApiKey: env.RESEND_API_KEY,
+    from: env.EMAIL_FROM,
   }),
   admin: Object.freeze({
     name: env.ADMIN_NAME,
