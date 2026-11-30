@@ -1,5 +1,9 @@
 import { ROLES } from "../../common/constants/roles.js";
-import { generateResetToken, generateToken } from "../../common/utils/token.js";
+import {
+  generateResetToken,
+  generateToken,
+  hashResetToken,
+} from "../../common/utils/token.js";
 import { comparePassword, hashPassword } from "../../common/utils/password.js";
 import { User } from "../users/user.model.js";
 import AppError from "../../common/errors/AppError.js";
@@ -59,10 +63,19 @@ export const forgotPassword = async (email) => {
   user.passwordResetExpiresAt = expires;
   await user.save();
 
-  // 3) Send link to user's email
-  const resetUrl = `${config.clientUrl}/api/v1/auth/reset-password?token=${plainResetToken}`;
+  const resetUrl = `${config.clientUrl}/api/v1/auth/reset-password`;
 
-  const message = `Forgot your password? Submit a POST request with new Password and passwordConfirm to: ${resetUrl}\nIf you didn't forget your password, please skip this email`;
+  const message = [
+    "Forgot your password? Send a POST request to:",
+    resetUrl,
+    "",
+    "JSON body fields:",
+    `token: ${plainResetToken}`,
+    "newPassword: your new password",
+    "passwordConfirm: the same new password",
+    "",
+    "If you didn't forget your password, please ignore this email.",
+  ].join("\n");
 
   try {
     await sendEmail({
@@ -77,5 +90,28 @@ export const forgotPassword = async (email) => {
     user.passwordResetExpiresAt = undefined;
     await user.save();
     throw new AppError("Could not send the email. Try again later.", 500);
+  }
+};
+
+export const resetPassword = async (plainToken, newPassword) => {
+  // hash the token coming frm url
+  const tokenHash = hashResetToken(plainToken);
+  const passwordHash = await hashPassword(newPassword);
+
+  const user = await User.findOneAndUpdate(
+    {
+      passwordResetTokenHash: tokenHash,
+      passwordResetExpiresAt: { $gt: new Date() },
+      isActive: true,
+    },
+    {
+      $set: { passwordHash, passwordChangedAt: new Date() },
+      $unset: { passwordResetTokenHash: 1, passwordResetExpiresAt: 1 },
+    },
+    { returnDocument: "after" },
+  );
+
+  if (!user) {
+    throw new AppError("Invalid or expired reset token", 400);
   }
 };

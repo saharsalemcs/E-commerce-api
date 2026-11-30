@@ -4,6 +4,7 @@ import {
   forgotPasswordBodySchema,
   loginBodySchema,
   registerBodySchema,
+  resetPasswordBodySchema,
 } from "./auth.validation.js";
 import * as authController from "./auth.controller.js";
 
@@ -25,6 +26,11 @@ router.post(
   "/forgot-password",
   validate({ body: forgotPasswordBodySchema }),
   authController.forgotPasswordController,
+);
+router.post(
+  "/reset-password",
+  validate({ body: resetPasswordBodySchema }),
+  authController.resetPasswordController,
 );
 
 export default router;

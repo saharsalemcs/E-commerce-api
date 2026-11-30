@@ -22,3 +22,15 @@ export const forgotPasswordController = async (req, res) => {
     },
   });
 };
+
+// POST /auth/reset-password
+export const resetPasswordController = async (req, res) => {
+  const { token, newPassword } = req.validated.body;
+  await authService.resetPassword(token, newPassword);
+
+  sendSuccess(res, {
+    data: {
+      message: "Password has been reset. Please log in with your new password.",
+    },
+  });
+};

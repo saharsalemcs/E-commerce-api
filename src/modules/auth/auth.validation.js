@@ -43,3 +43,14 @@ export const loginBodySchema = z.strictObject({
 export const forgotPasswordBodySchema = z.strictObject({
   email: emailSchema,
 });
+
+export const resetPasswordBodySchema = z
+  .strictObject({
+    token: z.string().trim().min(1, "Token is required"),
+    newPassword: newPasswordSchema,
+    passwordConfirm: z.string().min(1, "Password confirm is required"),
+  })
+  .refine((d) => d.newPassword === d.passwordConfirm, {
+    message: "Passwords do not match",
+    path: ["passwordConfirm"],
+  });
