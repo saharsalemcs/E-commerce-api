@@ -50,6 +50,20 @@ const envSchema = z.object({
     .max(60)
     .default(10),
 
+  // Rate limits of the auth routes: requests allowed in one window, per IP
+  // (password change: per user).
+  AUTH_RATE_LIMIT_WINDOW_MINUTES: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(1440)
+    .default(15),
+  LOGIN_RATE_LIMIT: z.coerce.number().int().min(1).default(10),
+  REGISTER_RATE_LIMIT: z.coerce.number().int().min(1).default(5),
+  FORGOT_PASSWORD_RATE_LIMIT: z.coerce.number().int().min(1).default(3),
+  RESET_PASSWORD_RATE_LIMIT: z.coerce.number().int().min(1).default(5),
+  CHANGE_PASSWORD_RATE_LIMIT: z.coerce.number().int().min(1).default(5),
+
   RESEND_API_KEY: z
     .string()
     .startsWith("re_", { message: "must start with re_" }),
@@ -91,6 +105,14 @@ const config = Object.freeze({
   clientUrl: env.CLIENT_URL,
   passwordReset: Object.freeze({
     tokenTtlMinutes: env.RESET_TOKEN_EXPIRES_MINUTES,
+  }),
+  authRateLimit: Object.freeze({
+    windowMinutes: env.AUTH_RATE_LIMIT_WINDOW_MINUTES,
+    login: env.LOGIN_RATE_LIMIT,
+    register: env.REGISTER_RATE_LIMIT,
+    forgotPassword: env.FORGOT_PASSWORD_RATE_LIMIT,
+    resetPassword: env.RESET_PASSWORD_RATE_LIMIT,
+    changePassword: env.CHANGE_PASSWORD_RATE_LIMIT,
   }),
   email: Object.freeze({
     resendApiKey: env.RESEND_API_KEY,

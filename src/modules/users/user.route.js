@@ -1,4 +1,6 @@
 import express from "express";
+import config from "../../config/index.js";
+import { authRateLimiter } from "../../common/middlewares/rateLimit.js";
 import { authenticate } from "../auth/auth.middleware.js";
 import * as userController from "./user.controller.js";
 import { validate } from "../../common/middlewares/validate.js";
@@ -19,10 +21,18 @@ router.patch(
   userController.updateProfileController,
 );
 
+// Counted per user, not per IP: the risk is a stolen token being used to guess
+// the current password, and changing IP must not give more attempts.
+const changePasswordLimiter = authRateLimiter(
+  config.authRateLimit.changePassword,
+  { keyGenerator: (req) => req.user.id },
+);
+
 // update password
 router.patch(
   "/me/password",
   authenticate,
+  changePasswordLimiter,
   validate({ body: changePasswordBodySchema }),
   userController.changePasswordController,
 );
