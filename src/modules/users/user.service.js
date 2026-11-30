@@ -6,8 +6,9 @@ import AppError from "../../common/errors/AppError.js";
 import { ROLES } from "../../common/constants/roles.js";
 import { escapeRegex } from "../../common/utils/escapeRegex.js";
 import { paginate } from "../../common/utils/pagination.js";
-import { hashPassword } from "../../common/utils/password.js";
+import { comparePassword, hashPassword } from "../../common/utils/password.js";
 import { User } from "./user.model.js";
+import { generateToken } from "../../common/utils/token.js";
 
 // Creates a staff account. No token is returned: the admin is creating the
 // account for someone else, who logs in with their own credentials.
@@ -123,4 +124,37 @@ export const changeUserStatus = async ({ actorId, targetId, isActive }) => {
   }
 
   return updateUserAsAdmin(actorId, targetId, { isActive });
+};
+
+export const updateProfile = async (userId, data) => {
+  const updates = {};
+  if (data.name !== undefined) updates.name = data.name;
+  if (data.phone !== undefined) updates.phone = data.phone;
+
+  return User.findByIdAndUpdate(userId, updates, {
+    returnDocument: "after",
+    runValidators: true,
+  });
+};
+
+export const changePassword = async (
+  userId,
+  { currentPassword, newPassword },
+) => {
+  const user = await User.findById(userId).select("+passwordHash");
+
+  if (!user) {
+    throw new AppError("This account no longer available!", 401);
+  }
+
+  const isMatch = await comparePassword(currentPassword, user.passwordHash);
+
+  if (!isMatch) {
+    throw new AppError("Current password is incorrect", 400);
+  }
+  user.passwordHash = await hashPassword(newPassword);
+  user.passwordChangedAt = new Date();
+  await user.save();
+
+  return generateToken(userId);
 };

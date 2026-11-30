@@ -49,3 +49,20 @@ export const changeUserStatusController = async (req, res) => {
 
   sendSuccess(res, { data: { user } });
 };
+
+export const updateProfileController = async (req, res) => {
+  const user = await userService.updateProfile(req.user.id, req.validated.body);
+
+  sendSuccess(res, { data: { user } });
+};
+
+export const changePasswordController = async (req, res) => {
+  const token = await userService.changePassword(
+    req.user.id,
+    req.validated.body,
+  );
+
+  sendSuccess(res, {
+    data: { token },
+  });
+};

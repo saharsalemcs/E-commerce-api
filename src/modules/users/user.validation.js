@@ -55,3 +55,32 @@ export const changeRoleBodySchema = z.strictObject({
 export const changeStatusBodySchema = z.strictObject({
   isActive: z.boolean(),
 });
+
+export const updateProfileBodySchema = z
+  .strictObject({
+    name: personNameSchema.optional(),
+    phone: phoneSchema.optional(),
+  })
+  .refine((d) => Object.keys(d).length > 0, {
+    message: "Provide at least one of: name, phone",
+  });
+
+export const changePasswordBodySchema = z
+  .strictObject({
+    currentPassword: z.string().min(1, "Current password is required"),
+    newPassword: newPasswordSchema,
+    passwordConfirm: z.string(),
+  })
+  .refine((d) => d.newPassword === d.passwordConfirm, {
+    message: "Passwords do not match",
+    path: ["passwordConfirm"],
+    when: (payload) =>
+      payload.issues.every(
+        (issue) =>
+          !["newPassword", "passwordConfirm"].includes(issue.path?.[0]),
+      ),
+  })
+  .refine((d) => d.newPassword !== d.currentPassword, {
+    message: "New password must be different from the current one",
+    path: ["newPassword"],
+  });
