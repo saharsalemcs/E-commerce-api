@@ -102,9 +102,28 @@ Helper: `paginate()` and `paginationQuerySchema` in `src/common/utils/pagination
 *Why:* the auth middleware rejects tokens issued before it, so the new token passes and older ones do not.
 - **Known limit:** `iat` has a precision of one second, so an older token issued in the same second as the change is still accepted.
 
+## Email and forgot password (P2-T07, 2026-11-30)
+
+### Email service
+- **`sendEmail()` in `src/common/utils/email.js` is the only code that calls Resend.** The key and sender come from the config module (`RESEND_API_KEY`, `EMAIL_FROM`).
+*Why:* other features reuse it (order emails in P7-T01), and changing the provider changes one file.
+- **It throws when the email is not accepted.**
+*Why:* the SDK returns `{ data, error }` instead of throwing, so a caller could mistake a failure for success.
+
+### Forgot password (`POST /auth/forgot-password`)
+- **Flow: a link by email.** The email holds `<CLIENT_URL>/api/v1/auth/reset-password?token=<token>`. There is no frontend, so `CLIENT_URL` is the base URL of the API, and the user sends a `POST` with the token instead of clicking the link (a click sends a `GET`).
+- **Token:** 32 random bytes as hex. Only its SHA-256 hash is stored (`passwordResetTokenHash`, `select: false`). A new request replaces the previous token.
+*Why:* a database leak must not give working tokens. A fast hash is enough because the token is long and random, and a deterministic hash can be searched for.
+- **Lifetime:** `RESET_TOKEN_EXPIRES_MINUTES`, default 10, allowed 1 to 60. The email subject shows the same value.
+*Why:* configurable so expiry can be tested in P2-T08.
+- **Unknown email and inactive user get the same success response, and nothing is stored.**
+- **If sending fails, the token fields are cleared, the provider's reason is logged and the client gets a generic `500`.**
+- **Known limit:** the `500` can only happen for a registered, active email, and such a request also takes longer, so both can reveal that an account exists. Rate limiting (P2-T08) slows this down but does not remove it.
+- **The plain token is never logged.**
+
 ## Open (the learner decides during `/plan-task`)
 - Whether `PATCH /users/me/password` is rate-limited together with the auth routes (P2-T08).
-- The exact reset-password flow.
+- How `POST /auth/reset-password` receives the token: body or query string (P2-T08). The emailed link carries it in the query, and the request logger (`morgan`) writes full URLs.
 - Transactions versus compensating steps for order creation.
 - Folder structure details (see `.claude/rules/folder-structure.md`).
 
