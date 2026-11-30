@@ -111,7 +111,8 @@ Helper: `paginate()` and `paginationQuerySchema` in `src/common/utils/pagination
 *Why:* the SDK returns `{ data, error }` instead of throwing, so a caller could mistake a failure for success.
 
 ### Forgot password (`POST /auth/forgot-password`)
-- **Flow: a link by email.** The email holds `<CLIENT_URL>/api/v1/auth/reset-password?token=<token>`. There is no frontend, so `CLIENT_URL` is the base URL of the API, and the user sends a `POST` with the token instead of clicking the link (a click sends a `GET`).
+- **Flow: a code by email** (revised in P2-T08, 2026-11-30; before that the token was in the query string of the link). The email holds the endpoint URL `<CLIENT_URL>/api/v1/auth/reset-password` and, on a separate line, the token. The user sends a `POST` with `token`, `newPassword` and `passwordConfirm` in the JSON body. There is no frontend, so `CLIENT_URL` is the base URL of the API.
+*Why:* the request logger (`morgan`) writes full URLs, so a token in the URL would end up in the logs while it is still valid. Cost accepted: the user copies the token by hand.
 - **Token:** 32 random bytes as hex. Only its SHA-256 hash is stored (`passwordResetTokenHash`, `select: false`). A new request replaces the previous token.
 *Why:* a database leak must not give working tokens. A fast hash is enough because the token is long and random, and a deterministic hash can be searched for.
 - **Lifetime:** `RESET_TOKEN_EXPIRES_MINUTES`, default 10, allowed 1 to 60. The email subject shows the same value.
@@ -122,9 +123,7 @@ Helper: `paginate()` and `paginationQuerySchema` in `src/common/utils/pagination
 - **The plain token is never logged.**
 
 ## Open (the learner decides during `/plan-task`)
-- Whether `PATCH /users/me/password` is rate-limited together with the auth routes (P2-T08).
-- How `POST /auth/reset-password` receives the token: body or query string (P2-T08). The emailed link carries it in the query, and the request logger (`morgan`) writes full URLs.
-- Transactions versus compensating steps for order creation.
+- Whether `PATCH /users/me/password` is rate-limited together with the auth routes (P2-T08).- Transactions versus compensating steps for order creation.
 - Folder structure details (see `.claude/rules/folder-structure.md`).
 
 ## Libraries
