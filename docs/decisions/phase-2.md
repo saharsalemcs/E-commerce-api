@@ -81,7 +81,29 @@ Helper: `paginate()` and `paginationQuerySchema` in `src/common/utils/pagination
 - **Role and status changes run in a transaction that first writes to the acting admin** (`adminLock`, filtered by `role: admin` and `isActive: true`), then updates the target. If the actor is no longer an active admin, the request gets `403`.
 *Why:* with only the self-check, two admins demoting each other at the same time would both succeed and leave no admin. Both transactions now write the same documents, so one gets a write conflict, is retried and fails the actor filter. Counting admins first would not help, because both transactions would count from their own snapshot. Cost accepted: one extra write and an internal field on the User.
 
+## Own profile and password change (P2-T06, 2026-11-30)
+
+### Profile update (`PATCH /users/me`)
+- **Only `name` and `phone` can change.** Unknown fields (`role`, `email`, `password`, `isActive`, ...) are rejected with `400`.
+*Why:* the same strict rule as the other request bodies (P1-T06), so a client learns that the field was not applied.
+- **Both fields are optional, but an empty body is `400`.**
+*Why:* it is a partial update, and a request that changes nothing is most likely a client mistake.
+
+### Password change (`PATCH /users/me/password`)
+- **Body:** `currentPassword`, `newPassword`, `passwordConfirm`.
+- **A wrong current password is `400`, not `401`.**
+*Why:* the token is valid and the user is known; only the input is wrong. In this API `401` means the token is missing or no longer valid, so a client would log the user out because of a typo.
+- **The new password must differ from the current one (`400`).** The schema compares the two submitted values.
+*Why:* a change to the same password changes nothing. Comparing the submitted values is enough because the service also checks `currentPassword` against the stored hash.
+- **The business logic lives in the users module** (`user.service.js`).
+*Why:* it is a self-service action of an authenticated user under `/users/me`. Cost accepted: reset password (P2-T08) lives in `auth` and writes the same fields, so the two must stay consistent.
+- **The response holds only a fresh token** (`data.token`).
+- **`passwordChangedAt` is saved before the new token is signed.**
+*Why:* the auth middleware rejects tokens issued before it, so the new token passes and older ones do not.
+- **Known limit:** `iat` has a precision of one second, so an older token issued in the same second as the change is still accepted.
+
 ## Open (the learner decides during `/plan-task`)
+- Whether `PATCH /users/me/password` is rate-limited together with the auth routes (P2-T08).
 - The exact reset-password flow.
 - Transactions versus compensating steps for order creation.
 - Folder structure details (see `.claude/rules/folder-structure.md`).
