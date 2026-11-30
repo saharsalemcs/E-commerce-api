@@ -154,6 +154,9 @@ export const changePassword = async (
   }
   user.passwordHash = await hashPassword(newPassword);
   user.passwordChangedAt = new Date();
+  // A reset token requested before this change must stop working.
+  user.passwordResetTokenHash = undefined;
+  user.passwordResetExpiresAt = undefined;
   await user.save();
 
   return generateToken(userId);
