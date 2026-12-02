@@ -6,3 +6,17 @@ export const createCategoryController = async (req, res) => {
 
   sendSuccess(res, { statusCode: 201, data: { category } });
 };
+
+export const updateCategoryController = async (req, res) => {
+  const category = await categoryService.updateCategory(
+    req.validated.params.id,
+    req.validated.body,
+  );
+
+  sendSuccess(res, { data: { category } });
+};
+
+export const deactivateCategoryController = async (req, res) => {
+  await categoryService.deactivateCategory(req.validated.params.id);
+  res.status(204).end();
+};
