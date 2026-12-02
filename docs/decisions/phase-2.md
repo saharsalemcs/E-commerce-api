@@ -184,6 +184,37 @@ Endpoint: `POST /auth/reset-password` (public).
 - **Optional fields (`apartment`, `notes`) cannot be cleared** by `PATCH` (`""` and `null` are rejected). Known limit, not decided further.
 - **Known limits:** the schema itself does not enforce "at most 10" or "at most one default", so any future code that saves `addresses` directly (not through these updates) must keep both rules; the length limits are written both in Zod and in the Mongoose schema.
 
+## Audit log: writing entries (P2-T10 part 1, 2026-12-02)
+- **A separate module `src/modules/audit/`** (model and service), with the names of actions and entity types in `src/common/constants/audit.js`. `users` calls `audit`; `audit` imports nothing from `users`.
+*Why:* later modules (catalog, orders, coupons) write to the same log, and a one-way dependency keeps the log from knowing about any of them. Each task adds its own actions and entity types to the constants.
+- **The only way to write is `recordAudit({ actor, action, entityType, entityId, changes, reason }, { session })`.** There is no function or endpoint to update or delete an entry. The schema also throws on update and delete operations of queries and on `save()` of an existing entry, as a second layer.
+*Why:* the log is append-only. Known limit: the hooks do not run for `doc.deleteOne()`, `bulkWrite` or the native driver (Mongoose docs, "Middleware", 9.0.1), so the real guarantee is that no code or route changes entries.
+- **The actor is stored as `actor: { id, role }`** instead of the separate `actorId` and `actorRole` fields of `docs/design/data-model.md` section 2.11. The role is the one the actor has at the moment of the action. The index for the actor filter is on `actor.id`.
+*Why:* the two values belong together. Cost accepted: the nested names differ from the flat names first written in the data model; `docs/design/data-model.md` and `erd.md` were updated to match.
+- **Indexes:** `{ entityType, entityId, createdAt: -1 }`, `{ "actor.id", createdAt: -1 }`, `{ action, createdAt: -1 }` (the three of the data model) and `{ createdAt: -1 }` for the newest-first list and the date range without other filters. `createdAt` only, no `updatedAt`.
+- **If the audit write fails, the main operation is cancelled.** For role and status changes the entry is written inside the same transaction, with the same `session`.
+*Why:* a changed role always has its entry and a failed change never leaves one. Cost accepted: if the log cannot be written, an admin cannot change roles. To be revisited in P5-T02, where the transaction is larger.
+- **`changes` has the shape `{ field: { before, after } }`** and holds only the fields that changed, for example `{ role: { before: "customer", after: "admin" } }`. The same shape is used by every later task (price, stock, status). Sensitive values (password hash, tokens) are never stored in it.
+- **The "before" value comes from the same atomic update that changes the user** (`returnDocument: "before"`), not from a separate read.
+*Why:* a separate read before the update could return a value that another request changes in between, so the entry would not describe what was really replaced. Cost accepted: the response needs one more read, done inside the same transaction so it also shows `updatedAt`.
+- **No entry when nothing changed** (for example the same role again, or activating an active user). The caller (`user.service.js`, `diffChanges`) decides, not `recordAudit`.
+*Why:* the log answers "who changed what", and an entry without a change would suggest something happened. Cost accepted: attempts that change nothing are not visible.
+- **The action is chosen by the caller:** `user.role_changed` for a role change, `user.activated` or `user.deactivated` for a status change.
+- **Known limits:** `changes` is required in the schema, so a later action that has only `metadata` (stock changed by an order, P5) needs a decision then; there is no `metadata` field yet (P3-T06 adds it); a request that changes nothing still moves the user's `updatedAt`.
+
+## Audit log: reading entries (P2-T10 part 2, 2026-12-02)
+- **`GET /api/v1/admin/audit-logs`, admin only** (`authenticate`, then `authorize(ROLES.ADMIN)` on the whole router). The router has no other method, so an entry can be read but never created, changed or deleted through the API. The list is paginated with the convention of P2-T05 and is newest first (`createdAt`, then `_id` as tie-breaker).
+- **Filters:** `entityType`, `entityId`, `actor` (the id of who made the change, stored as `actor.id`), `action`, `from` and `to`. The `entityType` and `action` values come from the constants, and a value that is not in the list is a `400`. An empty value (`?action=`) is a `400`. The filter is built field by field, so no other field can be queried. Unknown query params are stripped (P1-T06).
+- **`entityId` needs `entityType`** (otherwise `400`).
+*Why:* the first field of the index is `entityType`, so a filter on `entityId` alone cannot use it and would scan the collection, and an id means little without its type. Cost accepted: the client always sends both.
+- **`from` and `to` are ISO 8601 datetimes in UTC with seconds** (`2026-12-01T00:00:00Z`), and both ends are inclusive (`$gte`, `$lte` on `createdAt`). A date alone, an offset such as `+02:00`, or text that is not a date is a `400`.
+*Why:* the API and the database use UTC (conventions), and the server does not guess the timezone of a day. Cost accepted: the client converts "today in Cairo" to UTC.
+- **`from` after `to` is a `400`.** The comparison is between `Date` values, not strings, because two valid strings with different seconds precision cannot be compared as text.
+*Why:* a range that ends before it starts never matches, and an empty `200` would hide the mistake.
+- **The entry returns the actor as `id` and `role` only**, with no user data added.
+*Why:* `audit` does not depend on `users`, and the log keeps describing what happened at that moment even if the user changes later. Cost accepted: the client asks `GET /admin/users` if it wants to show a name.
+- **Known limits:** `paginate` counts every matching entry, so the total gets slower as the log grows (the same cost as offset pagination in P2-T05; cursor pagination on `createdAt` and `_id` is the alternative); `entityType` accepts only `user` until later tasks add their types to the constants.
+
 ## Open (the learner decides during `/plan-task`)
 - Transactions versus compensating steps for order creation.
 - Folder structure details (see `.claude/rules/folder-structure.md`).
