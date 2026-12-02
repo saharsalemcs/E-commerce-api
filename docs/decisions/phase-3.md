@@ -6,3 +6,12 @@
 - **Case-insensitive unique name:** a unique index on `name` with collation `{ locale: "en", strength: 2 }`. The plain `unique: true` on a field is case-sensitive and is not used for `name`. Queries that look up a name must use the same collation to use this index.
 - **`isActive` on create:** optional in the body, default `true` (a category can be created inactive).
 - **Route file naming:** `category.admin.route.js` and `categoryAdminRouter`. "admin" here means the `/admin` URL prefix (staff-only routes), the same pattern as `user.admin.route.js`. Allowed roles for the categories routes are `admin` and `catalog_manager`.
+
+### Update and deactivate (P3-T01 part 2, decided 2026-12-03)
+- **Update is one atomic query:** `findByIdAndUpdate` with `runValidators: true` and `returnDocument: "after"`, not read-then-`save()`. Without `runValidators` the schema validators (`minlength`, `maxlength`) are skipped on updates. A `null` result becomes `404`.
+- **Only the sent fields change.** The service builds the `$set` from `name`, `description` and `isActive`. The `slug` is never in the update, so it cannot change (see "The slug does not change when the name changes").
+- **A rename that collides with another category gives `409`.** The unique index with collation rejects it and the error middleware maps the duplicate key error. The update query itself needs no collation, because it looks the category up by `_id`. Renaming a category to its own name in a different case is allowed (`200`).
+- **`DELETE` answers `204` with no body, and repeating it is safe (idempotent).** Deactivating a category that is already inactive answers `204` again. This matches the address delete in the users module.
+- **`DELETE` reuses the update.** `deactivateCategory` calls `updateCategory` with `{ isActive: false }`, so the `404` rule lives in one place. `PATCH` with `isActive: true` reactivates a category.
+- **Clearing the description:** an empty string `""` is accepted and stored as an empty description; `null` is rejected with `400`. There is no way to remove the field. Accepted for the MVP.
+- **`:id` is validated for both routes** with `idParamsSchema`, and controllers read `req.validated.params.id`. A malformed id gives the same `400` validation response on `PATCH` and `DELETE`.
