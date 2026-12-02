@@ -162,6 +162,28 @@ Endpoint: `POST /auth/reset-password` (public).
 *Why:* behind a proxy with the wrong value, all users would share the proxy's address and one limit.
 - **Known limits:** counters are kept in memory, so they reset on restart and are not shared between instances. Users behind one public IP share a limit, and an attacker with many IPs is not stopped. There is no account lockout (not in the MVP).
 
+## Delivery addresses (P2-T09, 2026-12-02)
+- **Storage: embedded in the user document** (`users.addresses`), at most **10** per user (P1-T08). The address schema is a subdocument schema in `src/modules/users/addresses/address.schema.js`, not a model. The files of this feature live in the folder `src/modules/users/addresses/`, not next to `user.*`.
+*Why:* an address belongs to one user and is bounded. A separate folder keeps `user.service.js` small. Cost accepted: one more folder level and imports with `../../../`.
+- **The governorate is stored as a fixed English key** (`cairo`, `kafr_el_sheikh`), from the shared constant `GOVERNORATES` (27 values) in `src/common/constants/governorates.js`.
+*Why:* the same value is used by addresses, shipping zones and the order snapshot, and a key has no spelling, space or case problems. The Arabic or English display name is the client's work.
+- **`addresses` has `select: false` and is also removed in `toJSON`.** The address service asks for it with `+addresses`.
+*Why:* `GET /users/me`, login and the admin user list must not return personal data that has its own endpoint. Cost accepted: any later code that needs the addresses (P4-T05, P5-T01) must select them on purpose.
+- **`POST` does not accept `isDefault`.** The first address becomes the default; later ones are not. `body` is `strictObject`, so sending it is a `400`.
+*Why:* changing the default has one place, `PATCH`. Cost accepted: "add and make default" is two requests.
+- **The limit and the first default are enforced by the update filter, not by a read and a `save`.** `createAddress` does a `$push` whose filter matches only when the user has no address (then `isDefault: true`), or has at least one and fewer than 10 (then `false`). One write on one document is atomic, so two simultaneous requests cannot create two defaults or an eleventh address.
+*Why:* a read, a check in code and a `save` would let both requests pass the check. Cost accepted: more complex than a `save`, and `runValidators: true` must be passed by hand.
+- **More than 10 addresses gets `409`** (the data is valid, the account state does not allow it).
+- **`PATCH` can set `isDefault` only to `true`** (`false` is a `400`), and an empty body is a `400`. Making an address default and clearing every other default is one update (`arrayFilters` with `target` and `other`), so the document never has two defaults.
+*Why:* a user does not remove the default directly; choosing another one or deleting it does that.
+- **Ownership: the user id from the token is part of every filter**, and the address id from the URL is only matched inside that user's array. Another user's `addressId` and a missing one both get `404`, and nothing changes.
+- **`DELETE` answers `204` with no body.** Deleting the default address promotes the **oldest remaining** address; if none remains, the user has no default.
+*Why:* the default is only a suggestion at checkout, so a user with no default is acceptable. The promotion filter matches only when no default is left, so it never overwrites a default set by a concurrent request. Cost accepted: between the `$pull` and the promotion there is a short moment with no default.
+- **`GET` is not paginated, and this is an exception to the pagination rule.** The default address comes first.
+*Why:* the list is capped at 10 and is an array inside one document, while `paginate()` is made for collections.
+- **Optional fields (`apartment`, `notes`) cannot be cleared** by `PATCH` (`""` and `null` are rejected). Known limit, not decided further.
+- **Known limits:** the schema itself does not enforce "at most 10" or "at most one default", so any future code that saves `addresses` directly (not through these updates) must keep both rules; the length limits are written both in Zod and in the Mongoose schema.
+
 ## Open (the learner decides during `/plan-task`)
 - Transactions versus compensating steps for order creation.
 - Folder structure details (see `.claude/rules/folder-structure.md`).
