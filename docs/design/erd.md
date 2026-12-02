@@ -211,8 +211,8 @@ erDiagram
 
     AUDIT_LOG {
         ObjectId _id PK
-        ObjectId actorId FK "-> USER"
-        string actorRole "role at the time of the action"
+        ObjectId actor_id FK "-> USER (stored as actor.id)"
+        string actor_role "role at the time of the action (stored as actor.role)"
         string action "fixed set, e.g. inventory.adjusted, variant.price_changed"
         string entityType "variant, order, coupon, user, shipping_zone, ..."
         ObjectId entityId
@@ -245,4 +245,4 @@ erDiagram
 | orders | `{ status: 1, createdAt: -1 }` | staff order queue |
 | returnrequests | `{ orderId: 1, status: 1 }` | "one open request per order" check |
 | auditlogs | `{ entityType: 1, entityId: 1, createdAt: -1 }` | history of one entity |
-| auditlogs | `{ actorId: 1, createdAt: -1 }`; `{ action: 1, createdAt: -1 }` | who did what; filter by action |
+| auditlogs | `{ "actor.id": 1, createdAt: -1 }`; `{ action: 1, createdAt: -1 }`; `{ createdAt: -1 }` | who did what; filter by action; newest first and date range |

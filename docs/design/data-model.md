@@ -246,19 +246,19 @@ Notes:
 
 | Field | Type | Req | Constraints / default | Notes |
 |---|---|---|---|---|
-| `actorId` | ObjectId -> User | yes | | |
-| `actorRole` | String | yes | | role at the time of the action |
+| `actor.id` | ObjectId -> User | yes | stored inside the nested object `actor` (decided in P2-T10) | who acted |
+| `actor.role` | String | yes | one of the four roles | role at the time of the action |
 | `action` | String | yes | fixed list, for example `inventory.adjusted`, `stock.deducted_by_order`, `stock.restored_by_cancellation`, `order.status_changed`, `order.payment_status_changed`, `variant.price_changed`, `user.role_changed` | |
 | `entityType` | String | yes | `variant`, `order`, `coupon`, `user`, `shipping_zone`, ... | |
 | `entityId` | ObjectId | yes | | |
-| `changes` | object | no | before / after of changed fields | |
+| `changes` | object | no (yes in the code for now) | only the changed fields, as `{ field: { before, after } }` | the schema requires it until P3-T06 / P5 add actions that carry only `metadata` |
 | `reason` | String | no | required for `inventory.adjusted` (fixed list in 3.4); not used for order-driven stock actions | |
-| `metadata` | object | no | for example stock change and note | |
+| `metadata` | object | no | for example stock change and note | not in the schema yet; P3-T06 adds it |
 
-Indexes: `{ entityType: 1, entityId: 1, createdAt: -1 }`; `{ actorId: 1, createdAt: -1 }`; `{ action: 1, createdAt: -1 }`.
+Indexes: `{ entityType: 1, entityId: 1, createdAt: -1 }`; `{ "actor.id": 1, createdAt: -1 }`; `{ action: 1, createdAt: -1 }`; `{ createdAt: -1 }` (the newest-first list and the date range without other filters). `createdAt` only, no `updatedAt`.
 
 Notes:
-- Append-only: no update or delete. It covers prices, stock, coupons, shipping fees, roles, and order/payment status.
+- Append-only: no update or delete. It covers prices, stock, coupons, shipping fees, roles, and order/payment status. Schema hooks block update and delete queries as a second layer; they do not run for `doc.deleteOne()`, `bulkWrite` or the native driver, so the real guarantee is that no code or route changes entries.
 - Inventory adjustments are stored here and have no collection of their own (see 3.4).
 - The collection grows without limit, which is fine because every entry is its own document.
 
