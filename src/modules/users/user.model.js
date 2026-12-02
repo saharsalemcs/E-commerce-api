@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import validator from "validator";
 import { ROLES } from "../../common/constants/roles.js";
 import { EGYPT_PHONE_REGEX } from "../../common/validators/common.js";
+import { addressSchema } from "./addresses/address.schema.js";
 
 const userSchema = new mongoose.Schema(
   {
@@ -58,6 +59,10 @@ const userSchema = new mongoose.Schema(
       type: Date,
       select: false,
     },
+    addresses: {
+      type: [addressSchema],
+      select: false,
+    },
     // Internal field with no business meaning. A transaction that changes a
     // role or status writes a new value here to "lock" the acting admin
     // (see user.service.js). It is never returned to clients.
@@ -77,6 +82,7 @@ userSchema.set("toJSON", {
     delete ret.passwordHash;
     delete ret.passwordResetTokenHash;
     delete ret.passwordResetExpiresAt;
+    delete ret.addresses;
     delete ret.__v;
     return ret;
   },
