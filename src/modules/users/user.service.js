@@ -3,10 +3,15 @@
 // failures are thrown as AppError for the error middleware to handle.
 import mongoose from "mongoose";
 import AppError from "../../common/errors/AppError.js";
+import {
+  AUDIT_ACTIONS,
+  AUDIT_ENTITY_TYPES,
+} from "../../common/constants/audit.js";
 import { ROLES } from "../../common/constants/roles.js";
 import { escapeRegex } from "../../common/utils/escapeRegex.js";
 import { paginate } from "../../common/utils/pagination.js";
 import { comparePassword, hashPassword } from "../../common/utils/password.js";
+import { recordAudit } from "../audit/audit.service.js";
 import { User } from "./user.model.js";
 import { generateToken } from "../../common/utils/token.js";
 
@@ -48,6 +53,19 @@ export const listUsers = async ({ page, limit, role, email }) => {
 const isSameUser = (actorId, targetId) =>
   new mongoose.Types.ObjectId(targetId).equals(actorId);
 
+// Keeps only the fields whose value really changes, in the shape the audit log
+// stores: `{ field: { before, after } }`. An empty object means nothing changed.
+// The values are plain strings and booleans, so `!==` is enough here.
+const diffChanges = (beforeUser, updates) => {
+  const changes = {};
+  for (const [field, after] of Object.entries(updates)) {
+    if (beforeUser[field] !== after) {
+      changes[field] = { before: beforeUser[field], after };
+    }
+  }
+  return changes;
+};
+
 // Applies a role or status change made by an admin.
 //
 // Rule: at least one active admin must always exist. Blocking self-demotion is
@@ -60,10 +78,14 @@ const isSameUser = (actorId, targetId) =>
 // active admin, so it fails. Every change that commits was made by a user who
 // stays an active admin, so at least one always exists.
 //
+// The audit entry is written in the same transaction (P2-T10): if the entry
+// cannot be written, the change is rolled back, so a changed role or status
+// always has its entry and a failed change never leaves one.
+//
 // `connection.transaction()` commits when the callback succeeds, aborts when it
 // throws, and retries on transient errors. Transactions need a replica set
 // (MongoDB Atlas provides one).
-const updateUserAsAdmin = (actorId, targetId, changes) =>
+const updateUserAsAdmin = (actorId, targetId, updates, action) =>
   mongoose.connection.transaction(async (session) => {
     // 1) Lock the actor, but only if they are STILL an active admin.
     // A plain read would not be enough: reads do not cause write conflicts.
@@ -86,20 +108,42 @@ const updateUserAsAdmin = (actorId, targetId, changes) =>
 
     // 2) Apply the change to the target. Both writes use the same session, so
     // they are committed or rolled back together.
-    const user = await User.findByIdAndUpdate(targetId, changes, {
+    const before = await User.findByIdAndUpdate(targetId, updates, {
       session,
-      // Return the document as it is after the update.
-      returnDocument: "after",
+      // Return the document as it was BEFORE the update. It comes from the same
+      // atomic operation that changes it, so these are exactly the old values
+      // that were replaced, even if another request changes the user at the
+      // same time.
+      returnDocument: "before",
       // Schema validators (like the role enum) are off for updates by default.
       runValidators: true,
     });
 
     // A well-formed id that matches no user. Throwing aborts the transaction.
-    if (!user) {
+    if (!before) {
       throw new AppError("User not found", 404);
     }
 
-    return user;
+    // 3) Write the audit entry, only when a value really changed.
+    const changes = diffChanges(before, updates);
+    if (Object.keys(changes).length > 0) {
+      await recordAudit(
+        {
+          // `actor` was read after the lock and is an active admin, so this is
+          // the role the actor has at this moment.
+          actor: { id: actor._id, role: actor.role },
+          action,
+          entityType: AUDIT_ENTITY_TYPES.USER,
+          entityId: before._id,
+          changes,
+        },
+        { session },
+      );
+    }
+
+    // 4) The response shows the user after the change. It is read in the same
+    // transaction, so it sees our own write (including `updatedAt`).
+    return User.findById(targetId).session(session);
   });
 
 // Changes a user's role. The new role applies on their next request, because
@@ -112,7 +156,12 @@ export const changeUserRole = async ({ actorId, targetId, role }) => {
     throw new AppError("You cannot demote your own account", 409);
   }
 
-  return updateUserAsAdmin(actorId, targetId, { role });
+  return updateUserAsAdmin(
+    actorId,
+    targetId,
+    { role },
+    AUDIT_ACTIONS.USER_ROLE_CHANGED,
+  );
 };
 
 // Activates or deactivates a user. A deactivated user's tokens are rejected by
@@ -123,7 +172,12 @@ export const changeUserStatus = async ({ actorId, targetId, isActive }) => {
     throw new AppError("You cannot deactivate your own account", 409);
   }
 
-  return updateUserAsAdmin(actorId, targetId, { isActive });
+  return updateUserAsAdmin(
+    actorId,
+    targetId,
+    { isActive },
+    isActive ? AUDIT_ACTIONS.USER_ACTIVATED : AUDIT_ACTIONS.USER_DEACTIVATED,
+  );
 };
 
 export const updateProfile = async (userId, data) => {
