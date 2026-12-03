@@ -354,6 +354,7 @@ References kept next to the snapshots, for actions only: `items[].variantId` (re
 |---|---|
 | `user.addresses` | max 10 |
 | `product.images` | max 10 |
+| `product.attributes` | max 20 |
 | `cart.items` | max lines from config |
 | `order.items` | same cap (copied from the cart) |
 | `order.statusHistory` | bounded by the state machine (about 6 entries) |
