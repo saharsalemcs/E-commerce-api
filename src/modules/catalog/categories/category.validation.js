@@ -23,3 +23,7 @@ export const updateCategoryBodySchema = createCategoryBodySchema
   .refine((data) => Object.keys(data).length > 0, {
     error: "At least one field must be provided",
   });
+
+export const categorySlugParamSchema = z.object({
+  slug: z.string().min(1).max(100),
+});

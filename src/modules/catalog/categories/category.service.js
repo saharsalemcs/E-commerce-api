@@ -1,4 +1,5 @@
 import AppError from "../../../common/errors/AppError.js";
+import { paginate } from "../../../common/utils/pagination.js";
 import { Category } from "./category.model.js";
 
 export const createCategory = ({ name, description, isActive }) =>
@@ -30,3 +31,27 @@ export const updateCategory = async (categoryId, updates) => {
 
 export const deactivateCategory = async (categoryId) =>
   updateCategory(categoryId, { isActive: false });
+
+const PUBLIC_FIELDS = "name slug description -_id";
+
+export const listActiveCategories = async ({ limit, page }) => {
+  const { items, meta } = await paginate(Category, {
+    filter: { isActive: true },
+    select: PUBLIC_FIELDS,
+    page,
+    limit,
+  });
+
+  return { categories: items, meta };
+};
+
+export const getActiveCategoryBySlug = async (slug) => {
+  const category = await Category.findOne(
+    { slug, isActive: true },
+    PUBLIC_FIELDS,
+  );
+
+  if (!category) throw new AppError("Category not found", 404);
+
+  return category;
+};

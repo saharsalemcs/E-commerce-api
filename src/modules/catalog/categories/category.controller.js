@@ -20,3 +20,19 @@ export const deactivateCategoryController = async (req, res) => {
   await categoryService.deactivateCategory(req.validated.params.id);
   res.status(204).end();
 };
+
+export const listActiveCategoriesController = async (req, res) => {
+  const { categories, meta } = await categoryService.listActiveCategories(
+    req.validated.query,
+  );
+
+  sendSuccess(res, { data: { categories }, meta });
+};
+
+export const getActiveCategoryBySlugController = async (req, res) => {
+  const category = await categoryService.getActiveCategoryBySlug(
+    req.validated.params.slug,
+  );
+
+  sendSuccess(res, { data: { category } });
+};

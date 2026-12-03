@@ -6,6 +6,7 @@ import addressesRouter from "./modules/users/addresses/address.route.js";
 import userAdminRouter from "./modules/users/user.admin.route.js";
 import auditRouter from "./modules/audit/audit.route.js";
 import categoryAdminRouter from "./modules/catalog/categories/category.admin.route.js";
+import categoryRouter from "./modules/catalog/categories/category.route.js";
 
 const router = express.Router();
 
@@ -17,6 +18,7 @@ router.get("/health", (req, res) => {
 router.use("/auth", authRouter);
 router.use("/users", userRouter);
 router.use("/users/me/addresses", addressesRouter);
+router.use("/categories", categoryRouter);
 // Staff-only routes live under /admin (API convention).
 router.use("/admin/users", userAdminRouter);
 router.use("/admin/audit-logs", auditRouter);
