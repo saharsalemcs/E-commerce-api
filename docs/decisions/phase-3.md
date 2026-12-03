@@ -15,3 +15,12 @@
 - **`DELETE` reuses the update.** `deactivateCategory` calls `updateCategory` with `{ isActive: false }`, so the `404` rule lives in one place. `PATCH` with `isActive: true` reactivates a category.
 - **Clearing the description:** an empty string `""` is accepted and stored as an empty description; `null` is rejected with `400`. There is no way to remove the field. Accepted for the MVP.
 - **`:id` is validated for both routes** with `idParamsSchema`, and controllers read `req.validated.params.id`. A malformed id gives the same `400` validation response on `PATCH` and `DELETE`.
+
+### Public reads (P3-T01 part 3, decided 2026-12-03)
+- **The public sees only `name`, `slug` and `description`.** The list and the single category use one projection constant (`PUBLIC_FIELDS`, `"name slug description -_id"`), so there is no `_id`, `isActive`, timestamps or `__v`. Reason: the public API does not depend on the shape of the stored document, and the public side works with the slug, not the id.
+- **`paginate` got an optional `select`.** It is passed to the query as is, and a list that does not pass it gets every field, like before. Lists in other modules did not need to change.
+- **Public order is the default order of `paginate`:** newest first, with `_id` as the tie-breaker. No sort by name for now: a plain sort on a string puts uppercase letters before lowercase, and fixing it needs a collation, which `paginate` does not accept. Revisit if an alphabetical list is needed.
+- **A category is public only when `isActive` is `true`.** The list filters on it. The single read looks up `{ slug, isActive: true }`, so an inactive category and an unknown slug both answer `404` and the public cannot tell them apart.
+- **The `:slug` param is checked for length only** (1 to 100, the same maximum as the name). Its shape is not checked, so the rule does not copy how slugs are built. Any slug that does not exist answers `404`, including one with uppercase letters (slugs are stored in lowercase and the lookup is case-sensitive).
+- **No new index for the list.** There are only a few categories, and the lookup by slug already has the unique index. A compound index on `{ isActive, createdAt, _id }` is for P3-T06, where the product list makes it matter.
+- **Public routes** live in `category.route.js`, mounted at `/categories` without `authenticate`. The list query uses `paginationQuerySchema` as is, because there are no filters, so unknown query params are stripped (decision P1-T06).
