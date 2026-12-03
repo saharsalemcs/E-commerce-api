@@ -24,3 +24,7 @@
 - **The `:slug` param is checked for length only** (1 to 100, the same maximum as the name). Its shape is not checked, so the rule does not copy how slugs are built. Any slug that does not exist answers `404`, including one with uppercase letters (slugs are stored in lowercase and the lookup is case-sensitive).
 - **No new index for the list.** There are only a few categories, and the lookup by slug already has the unique index. A compound index on `{ isActive, createdAt, _id }` is for P3-T06, where the product list makes it matter.
 - **Public routes** live in `category.route.js`, mounted at `/categories` without `authenticate`. The list query uses `paginationQuerySchema` as is, because there are no filters, so unknown query params are stripped (decision P1-T06).
+
+### Consequences accepted when closing P3-T01 (decided 2026-12-03)
+- **An old name cannot be reused after a rename.** The slug never changes, so after "Men Shoes" is renamed to "Men Footwear" the slug `men-shoes` stays taken. Creating a new category called "Men Shoes" answers `409` with `Duplicate value for: slug`, even though the name itself is free. This is the price of stable URLs; slugs are not released.
+- **No staff list of categories in the MVP.** There is no `GET /admin/categories`, and the public list has no `_id`. Staff get a category id from the response of `POST /admin/categories` (or from the database). Revisit if it slows down P3-T02, where a product body needs a `categoryId`.
