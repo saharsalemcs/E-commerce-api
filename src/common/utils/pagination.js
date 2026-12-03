@@ -27,7 +27,7 @@ const DEFAULT_SORT = Object.freeze({ createdAt: -1, _id: -1 });
 // `page` and `limit` must already be validated by `paginationQuerySchema`.
 export const paginate = async (
   model,
-  { filter = {}, sort = DEFAULT_SORT, page, limit },
+  { filter = {}, sort = DEFAULT_SORT, select, page, limit },
 ) => {
   const skip = (page - 1) * limit;
 
@@ -35,7 +35,7 @@ export const paginate = async (
   // They are not one atomic read: a write between them can make `total`
   // differ slightly from the items, which is acceptable for a list.
   const [items, total] = await Promise.all([
-    model.find(filter).sort(sort).skip(skip).limit(limit),
+    model.find(filter).select(select).sort(sort).skip(skip).limit(limit),
     // The count uses the same filter, but ignores skip and limit.
     model.countDocuments(filter),
   ]);
