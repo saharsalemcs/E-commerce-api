@@ -231,7 +231,7 @@ erDiagram
 | users | `{ role: 1, isActive: 1 }` | staff list filtered by role, finding admins |
 | categories | `{ slug: 1 }` unique; `{ name: 1 }` unique, case-insensitive | URL lookup, no duplicate names |
 | products | `{ slug: 1 }` unique | detail by slug |
-| products | `{ categoryId: 1, isActive: 1 }` | listing by category; block hard-delete of a used category |
+| products | `{ categoryId: 1, isActive: 1 }` | listing by category |
 | products | search index on `title` / `description` | chosen in P3-T07 (text index or regex) |
 | variants | `{ sku: 1 }` unique | SKU unique across **all** products |
 | variants | `{ productId: 1, size: 1, color: 1 }` unique | no two variants of one product with the same size+color |

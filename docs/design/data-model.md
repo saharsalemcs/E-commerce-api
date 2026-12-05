@@ -88,7 +88,7 @@ Indexes: `{ slug: 1 }` unique; `{ name: 1 }` unique, case-insensitive.
 
 Notes:
 - A flat list in the MVP. Subcategories are a Phase 8 extra.
-- A category that still has products cannot be hard-deleted (`409`); deactivate it instead.
+- A category is never hard-deleted: `DELETE` only deactivates it (decisions P3-T01 and P3-T02 part 3), so its products keep a valid `categoryId`.
 
 ### 2.4 Product (`products`)
 
