@@ -1,11 +1,25 @@
 import { sendSuccess } from "../../../common/utils/response.js";
-import { createProduct } from "./product.service.js";
+import * as productService from "./product.service.js";
 
 export const createProductController = async (req, res) => {
-  const { product, variants } = await createProduct(
+  const { product, variants } = await productService.createProduct(
     { id: req.user.id, role: req.user.role },
     req.validated.body,
   );
 
   sendSuccess(res, { statusCode: 201, data: { product, variants } });
+};
+
+export const updateProductController = async (req, res) => {
+  const product = await productService.updateProduct(
+    req.validated.params.id,
+    req.validated.body,
+  );
+
+  sendSuccess(res, { data: { product } });
+};
+
+export const deactivateProductController = async (req, res) => {
+  await productService.deactivateProduct(req.validated.params.id);
+  res.status(204).end();
 };

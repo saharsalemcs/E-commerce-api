@@ -7,6 +7,7 @@ import {
   AUDIT_ACTIONS,
   AUDIT_ENTITY_TYPES,
 } from "../../../common/constants/audit.js";
+import AppError from "../../../common/errors/AppError.js";
 
 export const createProduct = async (actor, body) => {
   const { title, description, categoryId, images, attributes, variants } = body;
@@ -61,4 +62,39 @@ export const createProduct = async (actor, body) => {
 
     return { product, variants: createdVariants };
   });
+};
+
+export const updateProduct = async (productId, updates) => {
+  const { title, description, categoryId, images, attributes, isActive } =
+    updates;
+
+  if (categoryId !== undefined)
+    await assertCategoryIsActive(categoryId, "body.categoryId");
+
+  const $set = {};
+  if (categoryId !== undefined) $set.categoryId = categoryId;
+  if (title !== undefined) $set.title = title;
+  if (description !== undefined) $set.description = description;
+  if (images !== undefined) $set.images = images;
+  if (attributes !== undefined) $set.attributes = attributes;
+  if (isActive !== undefined) $set.isActive = isActive;
+
+  const product = await Product.findByIdAndUpdate(
+    productId,
+    { $set },
+    {
+      returnDocument: "after",
+      runValidators: true,
+    },
+  );
+
+  if (!product) {
+    throw new AppError("Product not found", 404);
+  }
+
+  return product;
+};
+
+export const deactivateProduct = async (productId) => {
+  return updateProduct(productId, { isActive: false });
 };
