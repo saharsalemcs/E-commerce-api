@@ -7,6 +7,7 @@ import userAdminRouter from "./modules/users/user.admin.route.js";
 import auditRouter from "./modules/audit/audit.route.js";
 import categoryAdminRouter from "./modules/catalog/categories/category.admin.route.js";
 import categoryRouter from "./modules/catalog/categories/category.route.js";
+import productAdminRouter from "./modules/catalog/products/product.admin.route.js";
 
 const router = express.Router();
 
@@ -23,5 +24,6 @@ router.use("/categories", categoryRouter);
 router.use("/admin/users", userAdminRouter);
 router.use("/admin/audit-logs", auditRouter);
 router.use("/admin/categories", categoryAdminRouter);
+router.use("/admin/products", productAdminRouter);
 
 export default router;
