@@ -248,8 +248,8 @@ Notes:
 |---|---|---|---|---|
 | `actor.id` | ObjectId -> User | yes | stored inside the nested object `actor` (decided in P2-T10) | who acted |
 | `actor.role` | String | yes | one of the four roles | role at the time of the action |
-| `action` | String | yes | fixed list, for example `inventory.adjusted`, `stock.deducted_by_order`, `stock.restored_by_cancellation`, `order.status_changed`, `order.payment_status_changed`, `variant.price_changed`, `user.role_changed` | |
-| `entityType` | String | yes | `variant`, `order`, `coupon`, `user`, `shipping_zone`, ... | |
+| `action` | String | yes | fixed list, for example `inventory.adjusted`, `stock.deducted_by_order`, `stock.restored_by_cancellation`, `order.status_changed`, `order.payment_status_changed`, `variant.price_changed`, `product.created`, `user.role_changed` | |
+| `entityType` | String | yes | `product`, `variant`, `order`, `coupon`, `user`, `shipping_zone`, ... | |
 | `entityId` | ObjectId | yes | | |
 | `changes` | object | no (yes in the code for now) | only the changed fields, as `{ field: { before, after } }` | the schema requires it until P3-T06 / P5 add actions that carry only `metadata` |
 | `reason` | String | no | required for `inventory.adjusted` (fixed list in 3.4); not used for order-driven stock actions | |
@@ -355,6 +355,7 @@ References kept next to the snapshots, for actions only: `items[].variantId` (re
 | `user.addresses` | max 10 |
 | `product.images` | max 10 |
 | `product.attributes` | max 20 |
+| `variants` in the body of `POST /admin/products` | max 50 (one request only; variants are separate documents, so this does not limit how many a product can have in total) |
 | `cart.items` | max lines from config |
 | `order.items` | same cap (copied from the cart) |
 | `order.statusHistory` | bounded by the state machine (about 6 entries) |
