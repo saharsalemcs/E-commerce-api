@@ -55,3 +55,20 @@ export const getActiveCategoryBySlug = async (slug) => {
 
   return category;
 };
+
+// `field` is where the category id sits in the CALLER's request (for example
+// "body.categoryId"), so this function does not need to know any request shape.
+export const assertCategoryIsActive = async (categoryId, field) => {
+  const category = await Category.findById(categoryId).select("isActive");
+
+  if (!category) {
+    throw new AppError("Category does not exist", 400, [
+      { field, message: "Category does not exist" },
+    ]);
+  }
+  if (!category.isActive) {
+    throw new AppError("Category is not active", 400, [
+      { field, message: "Category is not active" },
+    ]);
+  }
+};
