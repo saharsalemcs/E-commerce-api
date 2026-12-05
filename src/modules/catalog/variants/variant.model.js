@@ -1,7 +1,7 @@
 import mongoose from "mongoose";
 
-const SIZE_COLOR_MAX_LENGTH = 50;
-const SKU_MAX_LENGTH = 50;
+export const SIZE_COLOR_MAX_LENGTH = 50;
+export const SKU_MAX_LENGTH = 50;
 
 const isInteger = {
   validator: Number.isInteger,
@@ -37,7 +37,7 @@ const variantSchema = new mongoose.Schema(
     },
     color: {
       type: String,
-      maxlength: 50,
+      maxlength: SIZE_COLOR_MAX_LENGTH,
       set: normalizeOptional,
     },
     price: {
