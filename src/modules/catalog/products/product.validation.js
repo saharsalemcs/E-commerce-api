@@ -6,20 +6,10 @@ import {
   MAX_ATTRIBUTES,
   MAX_IMAGES,
 } from "./product.model.js";
-import {
-  SIZE_COLOR_MAX_LENGTH,
-  SKU_MAX_LENGTH,
-} from "../variants/variant.model.js";
+
 import { canGenerateSlug } from "../../../common/utils/slug.js";
-
-const MAX_VARIANTS = 50;
-
-const optionalText = z
-  .string()
-  .trim()
-  .max(SIZE_COLOR_MAX_LENGTH)
-  .transform((v) => (v === "" ? undefined : v))
-  .optional();
+import { createVariantBodySchema } from "../variants/variant.validation.js";
+import { MAX_VARIANTS_PER_PRODUCT } from "../variants/variant.model.js";
 
 const imageUrl = z
   .url({ protocol: /^https?$/, error: "Image must be a valid http(s) URL" })
@@ -28,13 +18,6 @@ const imageUrl = z
 const attributeSchema = z.strictObject({
   name: z.string().trim().min(1).max(MAX_ATTRIBUTE_NAME_LENGTH),
   value: z.string().trim().min(1).max(MAX_ATTRIBUTE_VALUE_LENGTH),
-});
-
-const variantSchema = z.strictObject({
-  sku: z.string().trim().min(1).max(SKU_MAX_LENGTH),
-  size: optionalText,
-  color: optionalText,
-  price: z.number().int("Price must be an integer (piasters)").positive(),
 });
 
 const productFields = {
@@ -59,7 +42,10 @@ const productFields = {
 export const createProductBodySchema = z
   .strictObject({
     ...productFields,
-    variants: z.array(variantSchema).min(1).max(MAX_VARIANTS),
+    variants: z
+      .array(createVariantBodySchema)
+      .min(1)
+      .max(MAX_VARIANTS_PER_PRODUCT),
   })
   .superRefine((body, ctx) => {
     const seenSkus = new Set();

@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 
 export const SIZE_COLOR_MAX_LENGTH = 50;
 export const SKU_MAX_LENGTH = 50;
+export const MAX_VARIANTS_PER_PRODUCT = 50;
 
 const isInteger = {
   validator: Number.isInteger,
