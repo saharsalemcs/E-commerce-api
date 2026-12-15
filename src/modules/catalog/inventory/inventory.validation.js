@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { STOCK_ADJUSTMENT_REASONS } from "../../../common/constants/inventory";
+import { STOCK_ADJUSTMENT_REASONS } from "../../../common/constants/inventory.js";
+import { objectIdSchema } from "../../../common/validators/common.js";
 
 const MAX_CHANGE = 1_000_000;
 
@@ -27,3 +28,7 @@ export const createStockAdjustmentBodySchema = z
       });
     }
   });
+
+export const variantIdParamsSchema = z.object({
+  variantId: objectIdSchema,
+});

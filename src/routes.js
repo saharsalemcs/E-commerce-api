@@ -9,6 +9,7 @@ import categoryAdminRouter from "./modules/catalog/categories/category.admin.rou
 import categoryRouter from "./modules/catalog/categories/category.route.js";
 import productAdminRouter from "./modules/catalog/products/product.admin.route.js";
 import variantAdminRouter from "./modules/catalog/variants/variant.admin.route.js";
+import inventoryAdjustmentRouter from "./modules/catalog/inventory/inventory.admin.route.js";
 
 const router = express.Router();
 
@@ -27,5 +28,9 @@ router.use("/admin/audit-logs", auditRouter);
 router.use("/admin/categories", categoryAdminRouter);
 router.use("/admin/products", productAdminRouter);
 router.use("/admin/products/:id/variants", variantAdminRouter);
+router.use(
+  "/admin/variants/:variantId/stock-adjustments",
+  inventoryAdjustmentRouter,
+);
 
 export default router;
