@@ -11,7 +11,7 @@ import {
   AUDIT_ENTITY_TYPES,
 } from "../../../common/constants/audit.js";
 import AppError from "../../../common/errors/AppError.js";
-import { paginate } from "../../../common/utils/pagination.js";
+import { paginateAggregate } from "../../../common/utils/pagination.js";
 
 export const createProduct = async (actor, body) => {
   const { title, description, categoryId, images, attributes, variants } = body;
@@ -103,23 +103,86 @@ export const deactivateProduct = async (productId) => {
   return updateProduct(productId, { isActive: false });
 };
 
-const CARD_FIELDS = "title slug images -_id";
+const SORTS = {
+  newest: { createdAt: -1, _id: -1 },
+  price_asc: { priceMin: 1, _id: 1 },
+  price_desc: { priceMin: -1, _id: -1 },
+};
 
-export const listPublicProducts = async ({ category, page, limit }) => {
+const CARD_PROJECTION = {
+  _id: 0,
+  title: 1,
+  slug: 1,
+  image: { $ifNull: [{ $arrayElemAt: ["$images", 0] }, null] },
+  priceMin: 1,
+  priceMax: 1,
+  inStock: 1,
+};
+
+export const listPublicProducts = async ({
+  category,
+  minPrice,
+  maxPrice,
+  inStock,
+  sort,
+  page,
+  limit,
+}) => {
   const categoryIds = await findActiveCategoryIds(category);
 
-  const { items, meta } = await paginate(Product, {
-    filter: { isActive: true, categoryId: { $in: categoryIds } },
-    select: CARD_FIELDS,
+  const postFilter = {};
+  if (minPrice !== undefined || maxPrice !== undefined) {
+    postFilter.priceMin = {
+      ...(minPrice !== undefined && { $gte: minPrice }),
+      ...(maxPrice !== undefined && { $lte: maxPrice }),
+    };
+  }
+  if (inStock !== undefined) postFilter.inStock = inStock;
+
+  const stages = [
+    { $match: { isActive: true, categoryId: { $in: categoryIds } } },
+    {
+      $lookup: {
+        from: Variant.collection.name,
+        let: { productId: "$_id" },
+        pipeline: [
+          {
+            $match: {
+              $expr: { $eq: ["$productId", "$$productId"] },
+              isActive: true,
+            },
+          },
+          {
+            $group: {
+              _id: null,
+              priceMin: { $min: "$price" },
+              priceMax: { $max: "$price" },
+              maxStock: { $max: "$stock" },
+            },
+          },
+        ],
+        as: "variantStats",
+      },
+    },
+
+    { $unwind: "$variantStats" },
+    {
+      $addFields: {
+        priceMin: "$variantStats.priceMin",
+        priceMax: "$variantStats.priceMax",
+        inStock: { $gt: ["$variantStats.maxStock", 0] },
+      },
+    },
+    ...(Object.keys(postFilter).length > 0 ? [{ $match: postFilter }] : []),
+  ];
+
+  const { items, meta } = await paginateAggregate(Product, {
+    stages,
+    sort: SORTS[sort],
+    project: CARD_PROJECTION,
     page,
     limit,
   });
 
-  const products = items.map(({ title, slug, images }) => ({
-    title,
-    slug,
-    images: images?.[0] ?? null,
-  }));
-
-  return { products, meta };
+  return { products: items, meta };
 };
