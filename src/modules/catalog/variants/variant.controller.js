@@ -9,3 +9,14 @@ export const createVariantController = async (req, res) => {
 
   sendSuccess(res, { statusCode: 201, data: { variant } });
 };
+
+export const updateVariantController = async (req, res) => {
+  const variant = await variantService.updateVariant(
+    { id: req.user.id, role: req.user.role },
+    req.validated.params.id,
+    req.validated.params.variantId,
+    req.validated.body,
+  );
+
+  sendSuccess(res, { data: { variant } });
+};

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { SIZE_COLOR_MAX_LENGTH, SKU_MAX_LENGTH } from "./variant.model.js";
+import { objectIdSchema } from "../../../common/validators/common.js";
 
 const optionalText = z
   .string()
@@ -8,7 +9,14 @@ const optionalText = z
   .transform((v) => (v === "" ? undefined : v))
   .optional();
 
-const clearableText = z.string().trim().min(1).max(50).nullable().optional();
+// On update, size and color can be changed but not cleared: `""` and `null`
+
+const updatableText = z
+  .string()
+  .trim()
+  .min(1)
+  .max(SIZE_COLOR_MAX_LENGTH)
+  .optional();
 
 const priceSchema = z
   .number()
@@ -24,11 +32,17 @@ export const createVariantBodySchema = z.strictObject({
 
 export const updateVariantBodySchema = z
   .strictObject({
-    size: clearableText,
-    color: clearableText,
+    size: updatableText,
+    color: updatableText,
     price: priceSchema.optional(),
     isActive: z.boolean().optional(),
   })
   .refine((data) => Object.keys(data).length > 0, {
     error: "At least one field must be provided",
   });
+
+// PATCH /admin/products/:id/variants/:variantId
+export const variantParamsSchema = z.strictObject({
+  id: objectIdSchema,
+  variantId: objectIdSchema,
+});
