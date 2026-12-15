@@ -12,4 +12,5 @@ export const AUDIT_ACTIONS = Object.freeze({
   PRODUCT_CREATED: "product.created",
 
   VARIANT_PRICE_CHANGED: "variant.price_changed",
+  INVENTORY_ADJUSTED: "inventory.adjusted",
 });
