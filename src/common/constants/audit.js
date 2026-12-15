@@ -1,6 +1,7 @@
 export const AUDIT_ENTITY_TYPES = Object.freeze({
   USER: "user",
   PRODUCT: "product",
+  VARIANT: "variant",
 });
 
 export const AUDIT_ACTIONS = Object.freeze({
@@ -9,4 +10,6 @@ export const AUDIT_ACTIONS = Object.freeze({
   USER_DEACTIVATED: "user.deactivated",
 
   PRODUCT_CREATED: "product.created",
+
+  VARIANT_PRICE_CHANGED: "variant.price_changed",
 });
