@@ -5,6 +5,7 @@ export const MAX_IMAGES = 10;
 export const MAX_ATTRIBUTES = 20;
 export const MAX_ATTRIBUTE_NAME_LENGTH = 50;
 export const MAX_ATTRIBUTE_VALUE_LENGTH = 200;
+export const MAX_SEARCH_LENGTH = 100;
 
 const attributeSchema = new mongoose.Schema(
   {
@@ -75,6 +76,8 @@ const productSchema = new mongoose.Schema(
 );
 
 productSchema.index({ categoryId: 1, isActive: 1 });
+
+productSchema.index({ title: "text" }, { default_language: "english" });
 
 productSchema.pre("validate", function () {
   if (this.isNew && this.title) {
