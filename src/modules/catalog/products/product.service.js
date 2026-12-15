@@ -120,6 +120,7 @@ const CARD_PROJECTION = {
 };
 
 export const listPublicProducts = async ({
+  q,
   category,
   minPrice,
   maxPrice,
@@ -140,7 +141,13 @@ export const listPublicProducts = async ({
   if (inStock !== undefined) postFilter.inStock = inStock;
 
   const stages = [
-    { $match: { isActive: true, categoryId: { $in: categoryIds } } },
+    {
+      $match: {
+        ...(q !== undefined && { $text: { $search: q } }),
+        isActive: true,
+        categoryId: { $in: categoryIds },
+      },
+    },
     {
       $lookup: {
         from: Variant.collection.name,
