@@ -91,7 +91,12 @@ export const updateProductBodySchema = z
   });
 
 // Public list: GET /api/v1/products   (all query values arrive as strings)
-export const PRODUCT_SORT_VALUES = ["newest", "price_asc", "price_desc"];
+export const PRODUCT_SORT_VALUES = [
+  "newest",
+  "price_asc",
+  "price_desc",
+  "relevance",
+];
 
 const piasters = z.coerce.number().pipe(z.int().positive());
 export const listProductsQuerySchema = paginationQuerySchema
@@ -112,4 +117,8 @@ export const listProductsQuerySchema = paginationQuerySchema
       path: ["minPrice"],
       message: "minPrice must not be greater than maxPrice",
     },
-  );
+  )
+  .refine((query) => query.sort !== "relevance" || query.q !== undefined, {
+    path: ["sort"],
+    message: "sort=relevance requires q",
+  });
