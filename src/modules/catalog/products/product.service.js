@@ -107,6 +107,7 @@ const SORTS = {
   newest: { createdAt: -1, _id: -1 },
   price_asc: { priceMin: 1, _id: 1 },
   price_desc: { priceMin: -1, _id: -1 },
+  relevance: { score: -1, _id: -1 },
 };
 
 const CARD_PROJECTION = {
@@ -148,6 +149,9 @@ export const listPublicProducts = async ({
         categoryId: { $in: categoryIds },
       },
     },
+    ...(sort === "relevance"
+      ? [{ $addFields: { score: { $meta: "textScore" } } }]
+      : []),
     {
       $lookup: {
         from: Variant.collection.name,
