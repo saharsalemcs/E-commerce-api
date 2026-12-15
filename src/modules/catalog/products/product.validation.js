@@ -10,6 +10,7 @@ import {
 import { canGenerateSlug } from "../../../common/utils/slug.js";
 import { createVariantBodySchema } from "../variants/variant.validation.js";
 import { MAX_VARIANTS_PER_PRODUCT } from "../variants/variant.model.js";
+import { paginationQuerySchema } from "../../../common/utils/pagination.js";
 
 const imageUrl = z
   .url({ protocol: /^https?$/, error: "Image must be a valid http(s) URL" })
@@ -87,3 +88,26 @@ export const updateProductBodySchema = z
   .refine((data) => Object.keys(data).length > 0, {
     error: "At least one field must be provided",
   });
+
+// Public list: GET /api/v1/products   (all query values arrive as strings)
+export const PRODUCT_SORT_VALUES = ["newest", "price_asc", "price_desc"];
+
+const piasters = z.coerce.number().pipe(z.int().positive());
+export const listProductsQuerySchema = paginationQuerySchema
+  .extend({
+    category: z.string().trim().toLowerCase().min(1).max(100).optional(),
+    minPrice: piasters.optional(),
+    maxPrice: piasters.optional(),
+    inStock: z.stringbool().optional(),
+    sort: z.enum(PRODUCT_SORT_VALUES).default("newest"),
+  })
+  .refine(
+    (q) =>
+      q.minPrice === undefined ||
+      q.maxPrice === undefined ||
+      q.minPrice <= q.maxPrice,
+    {
+      path: ["minPrice"],
+      message: "minPrice must not be greater than maxPrice",
+    },
+  );
