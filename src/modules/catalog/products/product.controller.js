@@ -23,3 +23,11 @@ export const deactivateProductController = async (req, res) => {
   await productService.deactivateProduct(req.validated.params.id);
   res.status(204).end();
 };
+
+export const listPublicProductsController = async (req, res) => {
+  const { products, meta } = await productService.listPublicProducts(
+    req.validated.query,
+  );
+
+  sendSuccess(res, { data: { products }, meta });
+};

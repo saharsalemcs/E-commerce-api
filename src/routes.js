@@ -7,6 +7,7 @@ import userAdminRouter from "./modules/users/user.admin.route.js";
 import auditRouter from "./modules/audit/audit.route.js";
 import categoryAdminRouter from "./modules/catalog/categories/category.admin.route.js";
 import categoryRouter from "./modules/catalog/categories/category.route.js";
+import productRouter from "./modules/catalog/products/product.route.js";
 import productAdminRouter from "./modules/catalog/products/product.admin.route.js";
 import variantAdminRouter from "./modules/catalog/variants/variant.admin.route.js";
 import inventoryAdjustmentRouter from "./modules/catalog/inventory/inventory.admin.route.js";
@@ -22,6 +23,7 @@ router.use("/auth", authRouter);
 router.use("/users", userRouter);
 router.use("/users/me/addresses", addressesRouter);
 router.use("/categories", categoryRouter);
+router.use("/products", productRouter);
 // Staff-only routes live under /admin (API convention).
 router.use("/admin/users", userAdminRouter);
 router.use("/admin/audit-logs", auditRouter);

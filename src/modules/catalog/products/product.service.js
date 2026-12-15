@@ -1,13 +1,17 @@
 import mongoose from "mongoose";
 import { Product } from "./product.model.js";
 import { Variant } from "../variants/variant.model.js";
-import { assertCategoryIsActive } from "../categories/category.service.js";
+import {
+  assertCategoryIsActive,
+  findActiveCategoryIds,
+} from "../categories/category.service.js";
 import { recordAudit } from "../../audit/audit.service.js";
 import {
   AUDIT_ACTIONS,
   AUDIT_ENTITY_TYPES,
 } from "../../../common/constants/audit.js";
 import AppError from "../../../common/errors/AppError.js";
+import { paginate } from "../../../common/utils/pagination.js";
 
 export const createProduct = async (actor, body) => {
   const { title, description, categoryId, images, attributes, variants } = body;
@@ -97,4 +101,25 @@ export const updateProduct = async (productId, updates) => {
 
 export const deactivateProduct = async (productId) => {
   return updateProduct(productId, { isActive: false });
+};
+
+const CARD_FIELDS = "title slug images -_id";
+
+export const listPublicProducts = async ({ category, page, limit }) => {
+  const categoryIds = await findActiveCategoryIds(category);
+
+  const { items, meta } = await paginate(Product, {
+    filter: { isActive: true, categoryId: { $in: categoryIds } },
+    select: CARD_FIELDS,
+    page,
+    limit,
+  });
+
+  const products = items.map(({ title, slug, images }) => ({
+    title,
+    slug,
+    images: images?.[0] ?? null,
+  }));
+
+  return { products, meta };
 };
