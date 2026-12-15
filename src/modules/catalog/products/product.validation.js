@@ -5,6 +5,7 @@ import {
   MAX_ATTRIBUTE_VALUE_LENGTH,
   MAX_ATTRIBUTES,
   MAX_IMAGES,
+  MAX_SEARCH_LENGTH,
 } from "./product.model.js";
 
 import { canGenerateSlug } from "../../../common/utils/slug.js";
@@ -95,6 +96,7 @@ export const PRODUCT_SORT_VALUES = ["newest", "price_asc", "price_desc"];
 const piasters = z.coerce.number().pipe(z.int().positive());
 export const listProductsQuerySchema = paginationQuerySchema
   .extend({
+    q: z.string().trim().min(1).max(MAX_SEARCH_LENGTH).optional(),
     category: z.string().trim().toLowerCase().min(1).max(100).optional(),
     minPrice: piasters.optional(),
     maxPrice: piasters.optional(),
