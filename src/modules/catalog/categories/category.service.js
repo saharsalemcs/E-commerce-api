@@ -72,3 +72,9 @@ export const assertCategoryIsActive = async (categoryId, field) => {
     ]);
   }
 };
+
+export const findActiveCategoryIds = async (slug) => {
+  const filter = slug ? { isActive: true, slug } : { isActive: true };
+
+  return Category.find(filter).distinct("_id");
+};
