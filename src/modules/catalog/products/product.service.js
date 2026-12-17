@@ -12,6 +12,7 @@ import {
 } from "../../../common/constants/audit.js";
 import AppError from "../../../common/errors/AppError.js";
 import { paginateAggregate } from "../../../common/utils/pagination.js";
+import { Category } from "../categories/category.model.js";
 
 export const createProduct = async (actor, body) => {
   const { title, description, categoryId, images, attributes, variants } = body;
@@ -235,5 +236,104 @@ export const getPublicProduct = async (slug) => {
       price: v.price,
       inStock: v.stock > 0, //  never say the real number
     })),
+  };
+};
+
+// Lean object -> API shape: `_id` becomes `id`, `__v` is dropped.
+const toAdminShape = ({ _id, __v, ...rest }) => ({ id: _id, ...rest });
+
+export const listAdminProducts = async (query) => {
+  const { isActive, categoryId, ...pagination } = query;
+
+  const match = {};
+  if (isActive !== undefined) match.isActive = isActive;
+  if (categoryId !== undefined)
+    match.categoryId = new mongoose.Types.ObjectId(categoryId);
+
+  const stages = [
+    { $match: match },
+    {
+      $lookup: {
+        from: Variant.collection.name,
+        localField: "_id",
+        foreignField: "productId",
+        as: "variants",
+      },
+    },
+    {
+      $lookup: {
+        from: Category.collection.name,
+        localField: "categoryId",
+        foreignField: "_id",
+        as: "category",
+      },
+    },
+    { $unwind: { path: "$category", preserveNullAndEmptyArrays: true } },
+    {
+      $addFields: {
+        variantCount: { $size: "$variants" },
+        activeVariantCount: {
+          $size: {
+            $filter: {
+              input: "$variants",
+              as: "v",
+              cond: { $eq: ["$$v.isActive", true] },
+            },
+          },
+        },
+        totalStock: { $sum: "$variants.stock" },
+        category: {
+          $cond: [
+            { $ifNull: ["$category._id", false] },
+            {
+              id: "$category._id",
+              name: "$category.name",
+              slug: "$category.slug",
+              isActive: "$category.isActive",
+            },
+            null,
+          ],
+        },
+      },
+    },
+    { $project: { variants: 0 } },
+  ];
+
+  const { items, meta } = await paginateAggregate(Product, {
+    stages,
+    ...pagination,
+  });
+
+  return {
+    meta,
+    products: items.map(toAdminShape),
+  };
+};
+
+export const getAdminProduct = async (id) => {
+  const product = await Product.findById(id).lean();
+
+  if (!product) throw new AppError(PRODUCT_NOT_FOUND, 404);
+
+  // Not populate: it would overwrite categoryId, and the raw id is lost when
+  // the category is missing. A missing category is data for staff, not a 404.
+  const [category, variants] = await Promise.all([
+    Category.findById(product.categoryId).select("name slug isActive").lean(),
+    Variant.find({ productId: id }).sort({ createdAt: 1, _id: 1 }).lean(),
+  ]);
+
+  return {
+    product: {
+      ...toAdminShape(product),
+      category: category
+        ? {
+            id: category._id,
+            name: category.name,
+            slug: category.slug,
+            isActive: category.isActive,
+          }
+        : null,
+    },
+    variants: variants.map(toAdminShape),
   };
 };
