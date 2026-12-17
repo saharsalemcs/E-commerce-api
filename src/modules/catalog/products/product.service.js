@@ -68,6 +68,8 @@ export const createProduct = async (actor, body) => {
   });
 };
 
+const PRODUCT_NOT_FOUND = "Product not found";
+
 export const updateProduct = async (productId, updates) => {
   const { title, description, categoryId, images, attributes, isActive } =
     updates;
@@ -93,7 +95,7 @@ export const updateProduct = async (productId, updates) => {
   );
 
   if (!product) {
-    throw new AppError("Product not found", 404);
+    throw new AppError(PRODUCT_NOT_FOUND, 404);
   }
 
   return product;
@@ -196,4 +198,42 @@ export const listPublicProducts = async ({
   });
 
   return { products: items, meta };
+};
+
+export const getPublicProduct = async (slug) => {
+  const product = await Product.findOne({ slug, isActive: true })
+    .populate({ path: "categoryId", select: "name slug isActive" })
+    .lean();
+
+  if (!product || !product.categoryId?.isActive)
+    throw new AppError(PRODUCT_NOT_FOUND, 404);
+
+  const variants = await Variant.find({
+    productId: product._id,
+    isActive: true,
+  })
+    .select("size color price stock")
+    .sort({ createdAt: 1, _id: 1 })
+    .lean();
+
+  // no active variant = hidden
+  if (variants.length === 0) {
+    throw new AppError(PRODUCT_NOT_FOUND, 404);
+  }
+
+  return {
+    title: product.title,
+    slug: product.slug,
+    description: product.description,
+    images: product.images,
+    attributes: product.attributes,
+    category: { name: product.categoryId.name, slug: product.categoryId.slug },
+    variants: variants.map((v) => ({
+      id: v._id, // the cart (Phase 4) adds a variant by this id
+      size: v.size ?? null,
+      color: v.color ?? null,
+      price: v.price,
+      inStock: v.stock > 0, //  never say the real number
+    })),
+  };
 };
