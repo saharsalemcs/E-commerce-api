@@ -25,5 +25,5 @@ export const updateCategoryBodySchema = createCategoryBodySchema
   });
 
 export const categorySlugParamSchema = z.object({
-  slug: z.string().min(1).max(100),
+  slug: z.string().min(1).max(100).toLowerCase(),
 });
