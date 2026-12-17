@@ -126,3 +126,8 @@ export const listProductsQuerySchema = paginationQuerySchema
 export const productSlugParamSchema = z.object({
   slug: z.string().min(1).max(200).toLowerCase(),
 });
+
+export const adminListProductsQuerySchema = paginationQuerySchema.extend({
+  isActive: z.stringbool().optional(),
+  categoryId: objectIdSchema.optional(),
+});
