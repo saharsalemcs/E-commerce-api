@@ -122,3 +122,7 @@ export const listProductsQuerySchema = paginationQuerySchema
     path: ["sort"],
     message: "sort=relevance requires q",
   });
+
+export const productSlugParamSchema = z.object({
+  slug: z.string().min(1).max(200).toLowerCase(),
+});
