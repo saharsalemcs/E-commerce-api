@@ -31,3 +31,11 @@ export const listPublicProductsController = async (req, res) => {
 
   sendSuccess(res, { data: { products }, meta });
 };
+
+export const getPublicProductController = async (req, res) => {
+  const product = await productService.getPublicProduct(
+    req.validated.params.slug,
+  );
+
+  sendSuccess(res, { data: { product } });
+};
