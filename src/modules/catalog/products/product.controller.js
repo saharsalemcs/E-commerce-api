@@ -39,3 +39,19 @@ export const getPublicProductController = async (req, res) => {
 
   sendSuccess(res, { data: { product } });
 };
+
+export const listAdminProductsController = async (req, res) => {
+  const { products, meta } = await productService.listAdminProducts(
+    req.validated.query,
+  );
+
+  sendSuccess(res, { data: { products }, meta });
+};
+
+export const getAdminProductController = async (req, res) => {
+  const { product, variants } = await productService.getAdminProduct(
+    req.validated.params.id,
+  );
+
+  sendSuccess(res, { data: { product, variants } });
+};
