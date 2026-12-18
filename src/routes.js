@@ -11,6 +11,7 @@ import productRouter from "./modules/catalog/products/product.route.js";
 import productAdminRouter from "./modules/catalog/products/product.admin.route.js";
 import variantAdminRouter from "./modules/catalog/variants/variant.admin.route.js";
 import inventoryAdjustmentRouter from "./modules/catalog/inventory/inventory.admin.route.js";
+import shippingZoneAdminRouter from "./modules/shipping/shipping-zone.admin.route.js";
 
 const router = express.Router();
 
@@ -34,5 +35,6 @@ router.use(
   "/admin/variants/:variantId/stock-adjustments",
   inventoryAdjustmentRouter,
 );
+router.use("/admin/shipping-zones", shippingZoneAdminRouter);
 
 export default router;
