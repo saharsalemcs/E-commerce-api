@@ -1,3 +1,4 @@
+import mongoose from "mongoose";
 import AppError from "../../common/errors/AppError.js";
 import config from "../../config/index.js";
 import {
@@ -173,4 +174,18 @@ export const updateCartItemQuantity = async (userId, variantId, quantity) => {
     item: { variantId, quantity: findLine(cart, variantId).quantity },
     cartItemCount: countPieces(cart),
   };
+};
+
+export const removeCartItem = async (userId, variantId) => {
+  const result = await Cart.updateOne(
+    { userId, "items.variantId": variantId },
+    // $pull applies this condition to EACH element as if it were a document
+    { $pull: { items: { variantId: new mongoose.Types.ObjectId(variantId) } } },
+  );
+
+  if (result.matchedCount === 0) throw new AppError("Cart item not found", 404);
+};
+
+export const clearCart = async (userId) => {
+  await Cart.updateOne({ userId }, { $set: { items: [] } });
 };
