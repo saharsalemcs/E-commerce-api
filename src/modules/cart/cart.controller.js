@@ -25,3 +25,13 @@ export const updateCartItemController = async (req, res) => {
 
   sendSuccess(res, { data: { item, cartItemCount } });
 };
+
+export const removeCartItemController = async (req, res) => {
+  await cartService.removeCartItem(req.user.id, req.validated.params.variantId);
+  res.status(204).end();
+};
+
+export const clearCartController = async (req, res) => {
+  await cartService.clearCart(req.user.id);
+  res.status(204).end();
+};

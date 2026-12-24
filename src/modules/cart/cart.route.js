@@ -3,7 +3,9 @@ import { validate } from "../../common/middlewares/validate.js";
 import { ROLES } from "../../common/constants/roles.js";
 import {
   addCartItemController,
+  clearCartController,
   getCartController,
+  removeCartItemController,
   updateCartItemController,
 } from "./cart.controller.js";
 import {
@@ -32,5 +34,13 @@ router.patch(
   validate({ params: cartItemParamsSchema, body: updateCartItemBodySchema }),
   updateCartItemController,
 );
+
+router.delete(
+  "/items/:variantId",
+  validate({ params: cartItemParamsSchema }),
+  removeCartItemController,
+);
+
+router.delete("/", clearCartController);
 
 export default router;
