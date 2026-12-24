@@ -12,6 +12,7 @@ import productAdminRouter from "./modules/catalog/products/product.admin.route.j
 import variantAdminRouter from "./modules/catalog/variants/variant.admin.route.js";
 import inventoryAdjustmentRouter from "./modules/catalog/inventory/inventory.admin.route.js";
 import shippingZoneAdminRouter from "./modules/shipping/shipping-zone.admin.route.js";
+import cartRouter from "./modules/cart/cart.route.js";
 
 const router = express.Router();
 
@@ -25,6 +26,7 @@ router.use("/users", userRouter);
 router.use("/users/me/addresses", addressesRouter);
 router.use("/categories", categoryRouter);
 router.use("/products", productRouter);
+router.use("/cart", cartRouter);
 // Staff-only routes live under /admin (API convention).
 router.use("/admin/users", userAdminRouter);
 router.use("/admin/audit-logs", auditRouter);
