@@ -1,6 +1,9 @@
 import AppError from "../../common/errors/AppError.js";
 import config from "../../config/index.js";
-import { findPurchasableVariant } from "../catalog/variants/variant.service.js";
+import {
+  findPurchasableVariant,
+  findPurchasableVariants,
+} from "../catalog/variants/variant.service.js";
 import { Cart, MAX_ITEM_QUANTITY } from "./cart.model.js";
 
 const MAX_ATTEMPTS = 3;
@@ -20,9 +23,6 @@ const findLine = (cart, variantId) =>
 const countPieces = (cart) =>
   cart.items.reduce((sum, item) => sum + item.quantity, 0);
 
-// POST /api/v1/cart/items
-// Returns the affected line and the cart's piece count (decision in
-// docs/decisions/phase-4.md). Prices are computed only by GET /cart.
 export const addCartItem = async (actor, { variantId, quantity }) => {
   const maxLines = config.cart.maxLines;
   const userId = actor.id;
@@ -110,4 +110,45 @@ export const addCartItem = async (actor, { variantId, quantity }) => {
   }
 
   throw new AppError("Could not update the cart, please try again", 409);
+};
+const priceCartLines = (cartItems, purchasable) => {
+  let subtotal = 0;
+
+  const items = cartItems.map(({ variantId, quantity }) => {
+    const variant = purchasable.get(String(variantId));
+
+    if (!variant) {
+      return { variantId, quantity, available: false };
+    }
+
+    const lineTotal = variant.price * quantity;
+    subtotal += lineTotal;
+
+    return {
+      variantId,
+      productTitle: variant.productTitle,
+      productSlug: variant.productSlug,
+      sku: variant.sku,
+      size: variant.size ?? null,
+      color: variant.color ?? null,
+      quantity,
+      unitPrice: variant.price,
+      lineTotal,
+      available: true,
+    };
+  });
+
+  return { items, subtotal };
+};
+
+export const getCart = async (userId) => {
+  const cart = await Cart.findOne({ userId }).select("items").lean();
+  const cartItems = cart?.items ?? [];
+
+  // ONE call for all the lines, not one per line.
+  const purchasable = await findPurchasableVariants(
+    cartItems.map((item) => item.variantId),
+  );
+
+  return priceCartLines(cartItems, purchasable);
 };
