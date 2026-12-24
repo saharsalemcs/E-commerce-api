@@ -1,0 +1,113 @@
+import AppError from "../../common/errors/AppError.js";
+import config from "../../config/index.js";
+import { findPurchasableVariant } from "../catalog/variants/variant.service.js";
+import { Cart, MAX_ITEM_QUANTITY } from "./cart.model.js";
+
+const MAX_ATTEMPTS = 3;
+
+const limitError = (stock) =>
+  new AppError(
+    stock < MAX_ITEM_QUANTITY
+      ? "Not enough stock for this quantity"
+      : `Maximum quantity per item is ${MAX_ITEM_QUANTITY}`,
+    409,
+  );
+
+const findLine = (cart, variantId) =>
+  cart.items.find((item) => item.variantId.equals(variantId));
+
+// Total number of pieces in the cart (sum of quantities, not number of lines).
+const countPieces = (cart) =>
+  cart.items.reduce((sum, item) => sum + item.quantity, 0);
+
+// POST /api/v1/cart/items
+// Returns the affected line and the cart's piece count (decision in
+// docs/decisions/phase-4.md). Prices are computed only by GET /cart.
+export const addCartItem = async (actor, { variantId, quantity }) => {
+  const maxLines = config.cart.maxLines;
+  const userId = actor.id;
+
+  const variant = await findPurchasableVariant(variantId);
+
+  if (!variant) throw new AppError("Variant not found", 404);
+
+  const limit = Math.min(MAX_ITEM_QUANTITY, variant.stock);
+  if (quantity > limit) throw limitError(variant.stock);
+
+  for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
+    // A) the line exists: add to it, but only if the TOTAL stays <= limit.
+    // The condition is in the filter, and the `$` in the update refers to the
+    // element that matched THAT condition.
+    const incremented = await Cart.findOneAndUpdate(
+      {
+        userId,
+        items: {
+          $elemMatch: { variantId, quantity: { $lte: limit - quantity } },
+        },
+      },
+      { $inc: { "items.$.quantity": quantity } },
+      { returnDocument: "after" },
+    );
+    if (incremented) {
+      return {
+        item: {
+          variantId,
+          quantity: findLine(incremented, variantId).quantity,
+        },
+        cartItemCount: countPieces(incremented),
+      };
+    }
+
+    // B) no line for this variant yet, and the cart still has room.
+    const pushed = await Cart.findOneAndUpdate(
+      {
+        userId,
+        "items.variantId": { $ne: variantId },
+        $expr: { $lt: [{ $size: "$items" }, maxLines] },
+      },
+      // addedAt is set here on purpose: an update does not go through the
+      // same path as save(), so we do not rely on the schema default.
+      { $push: { items: { variantId, quantity, addedAt: new Date() } } },
+      { returnDocument: "after" },
+    );
+    if (pushed) {
+      return {
+        item: { variantId, quantity },
+        cartItemCount: countPieces(pushed),
+      };
+    }
+
+    // Nothing matched. Read once to find out why.
+    const cart = await Cart.findOne({ userId }).select("items");
+
+    // C) first item ever: create the cart.
+    if (!cart) {
+      try {
+        const created = await Cart.create({
+          userId,
+          items: [{ variantId, quantity }],
+        });
+        return {
+          item: { variantId, quantity },
+          cartItemCount: countPieces(created),
+        };
+      } catch (err) {
+        if (err.code === 11000) continue; // another request created it first: retry
+        throw err;
+      }
+    }
+
+    const line = findLine(cart, variantId);
+    if (line) {
+      if (line.quantity + quantity <= limit) continue; // changed meanwhile: retry
+      throw limitError(variant.stock);
+    }
+    if (cart.items.length < maxLines) continue; // changed meanwhile: retry
+    throw new AppError(
+      `The cart can hold at most ${maxLines} different items`,
+      409,
+    );
+  }
+
+  throw new AppError("Could not update the cart, please try again", 409);
+};
