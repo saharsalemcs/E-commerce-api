@@ -125,8 +125,13 @@ export const addCartItem = async (userId, { variantId, quantity }) => {
 // subtotal. A line that cannot be bought says why in `issue`, and a line with
 // too little stock also says how many pieces are left in `availableQuantity`.
 // `unavailableDetails` gives the name of the lines that are no longer in the
-// shop (variantId string -> display details).
-const priceCartLines = (cartItems, purchasable, unavailableDetails) => {
+// shop (variantId string -> display details). It is optional: without it, a
+// line that is no longer in the shop has no name.
+const priceCartLines = (
+  cartItems,
+  purchasable,
+  unavailableDetails = new Map(),
+) => {
   let subtotal = 0;
 
   const items = cartItems.map(({ variantId, quantity }) => {
