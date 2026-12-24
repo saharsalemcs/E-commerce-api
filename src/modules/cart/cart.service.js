@@ -4,10 +4,17 @@ import config from "../../config/index.js";
 import {
   findPurchasableVariant,
   findPurchasableVariants,
+  findVariantDisplayDetails,
 } from "../catalog/variants/variant.service.js";
 import { Cart, MAX_ITEM_QUANTITY } from "./cart.model.js";
 
 const MAX_ATTEMPTS = 3;
+
+// Why a cart line cannot be bought as it is now (shown by GET /cart).
+const LINE_ISSUES = Object.freeze({
+  UNAVAILABLE: "unavailable",
+  INSUFFICIENT_STOCK: "insufficient_stock",
+});
 
 const maxLineQuantity = (variant) => Math.min(MAX_ITEM_QUANTITY, variant.stock);
 
@@ -26,9 +33,8 @@ const findLine = (cart, variantId) =>
 const countPieces = (cart) =>
   cart.items.reduce((sum, item) => sum + item.quantity, 0);
 
-export const addCartItem = async (actor, { variantId, quantity }) => {
+export const addCartItem = async (userId, { variantId, quantity }) => {
   const maxLines = config.cart.maxLines;
-  const userId = actor.id;
 
   const variant = await findPurchasableVariant(variantId);
 
@@ -114,20 +120,34 @@ export const addCartItem = async (actor, { variantId, quantity }) => {
 
   throw new AppError("Could not update the cart, please try again", 409);
 };
-const priceCartLines = (cartItems, purchasable) => {
+
+// `available` means "can be bought as it is now". Only those lines are in the
+// subtotal. A line that cannot be bought says why in `issue`, and a line with
+// too little stock also says how many pieces are left in `availableQuantity`.
+// `unavailableDetails` gives the name of the lines that are no longer in the
+// shop (variantId string -> display details).
+const priceCartLines = (cartItems, purchasable, unavailableDetails) => {
   let subtotal = 0;
 
   const items = cartItems.map(({ variantId, quantity }) => {
     const variant = purchasable.get(String(variantId));
 
     if (!variant) {
-      return { variantId, quantity, available: false };
+      const details = unavailableDetails.get(String(variantId));
+      return {
+        variantId,
+        productTitle: details?.productTitle ?? null,
+        productSlug: details?.productSlug ?? null,
+        sku: details?.sku ?? null,
+        size: details?.size ?? null,
+        color: details?.color ?? null,
+        quantity,
+        available: false,
+        issue: LINE_ISSUES.UNAVAILABLE,
+      };
     }
 
-    const lineTotal = variant.price * quantity;
-    subtotal += lineTotal;
-
-    return {
+    const line = {
       variantId,
       productTitle: variant.productTitle,
       productSlug: variant.productSlug,
@@ -136,9 +156,21 @@ const priceCartLines = (cartItems, purchasable) => {
       color: variant.color ?? null,
       quantity,
       unitPrice: variant.price,
-      lineTotal,
-      available: true,
     };
+
+    if (quantity > variant.stock) {
+      return {
+        ...line,
+        available: false,
+        issue: LINE_ISSUES.INSUFFICIENT_STOCK,
+        availableQuantity: variant.stock,
+      };
+    }
+
+    const lineTotal = variant.price * quantity;
+    subtotal += lineTotal;
+
+    return { ...line, lineTotal, available: true, issue: null };
   });
 
   return { items, subtotal };
@@ -148,12 +180,22 @@ export const getCart = async (userId) => {
   const cart = await Cart.findOne({ userId }).select("items").lean();
   const cartItems = cart?.items ?? [];
 
-  // ONE call for all the lines, not one per line.
-  const purchasable = await findPurchasableVariants(
-    cartItems.map((item) => item.variantId),
-  );
+  // An empty or missing cart has nothing to look up.
+  if (cartItems.length === 0) return { items: [], subtotal: 0 };
 
-  return priceCartLines(cartItems, purchasable);
+  // ONE call for all the lines, not one per line.
+  const variantIds = cartItems.map((item) => item.variantId);
+  const purchasable = await findPurchasableVariants(variantIds);
+
+  // The names of the lines that can no longer be bought: one more read, only
+  // when there is at least one such line.
+  const missingIds = variantIds.filter((id) => !purchasable.has(String(id)));
+  const unavailableDetails =
+    missingIds.length > 0
+      ? await findVariantDisplayDetails(missingIds)
+      : new Map();
+
+  return priceCartLines(cartItems, purchasable, unavailableDetails);
 };
 
 export const updateCartItemQuantity = async (userId, variantId, quantity) => {

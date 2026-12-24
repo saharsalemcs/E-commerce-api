@@ -3,7 +3,7 @@ import { sendSuccess } from "../../common/utils/response.js";
 
 export const addCartItemController = async (req, res) => {
   const { item, cartItemCount } = await cartService.addCartItem(
-    req.user,
+    req.user.id,
     req.validated.body,
   );
 
