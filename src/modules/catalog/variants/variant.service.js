@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import AppError from "../../../common/errors/AppError.js";
 import { Product } from "../products/product.model.js";
+import { Category } from "../categories/category.model.js";
 import { MAX_VARIANTS_PER_PRODUCT, Variant } from "./variant.model.js";
 import { recordAudit } from "../../audit/audit.service.js";
 import {
@@ -55,4 +56,49 @@ export const updateVariant = async (actor, productId, variantId, updates) => {
 
     return Variant.findById(variantId).session(session);
   });
+};
+
+export const findPurchasableVariants = async (variantIds) => {
+  const variants = await Variant.find({
+    _id: { $in: variantIds },
+    isActive: true,
+  })
+    .select("productId sku size color price stock")
+    .lean();
+
+  const products = await Product.find({
+    _id: { $in: variants.map((v) => v.productId) },
+    isActive: true,
+  })
+    .select("title categoryId")
+    .lean();
+
+  const categories = await Category.find({
+    _id: { $in: products.map((p) => p.categoryId) },
+    isActive: true,
+  })
+    .select("_id")
+    .lean();
+
+  const productById = new Map(products.map((p) => [String(p._id), p]));
+  const activeCategoryIds = new Set(categories.map((c) => String(c._id)));
+
+  const purchasable = new Map();
+  for (const variant of variants) {
+    const product = productById.get(String(variant.productId));
+    if (!product || !activeCategoryIds.has(String(product.categoryId))) {
+      continue;
+    }
+    purchasable.set(String(variant._id), {
+      ...variant,
+      productTitle: product.title,
+    });
+  }
+  return purchasable;
+};
+
+// One variant. Returns the variant (see above) or null.
+export const findPurchasableVariant = async (variantId) => {
+  const found = await findPurchasableVariants([variantId]);
+  return found.get(String(variantId)) ?? null;
 };
