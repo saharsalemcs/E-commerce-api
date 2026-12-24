@@ -70,7 +70,7 @@ export const findPurchasableVariants = async (variantIds) => {
     _id: { $in: variants.map((v) => v.productId) },
     isActive: true,
   })
-    .select("title categoryId")
+    .select("title slug categoryId")
     .lean();
 
   const categories = await Category.find({
@@ -92,6 +92,7 @@ export const findPurchasableVariants = async (variantIds) => {
     purchasable.set(String(variant._id), {
       ...variant,
       productTitle: product.title,
+      productSlug: product.slug,
     });
   }
   return purchasable;
