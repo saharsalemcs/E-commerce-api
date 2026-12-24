@@ -103,3 +103,40 @@ export const findPurchasableVariant = async (variantId) => {
   const found = await findPurchasableVariants([variantId]);
   return found.get(String(variantId)) ?? null;
 };
+
+// For DISPLAY only: the name, SKU, size and color of variants, whether they
+// can be bought or not (no isActive filter). It never decides if a variant can
+// be bought: that rule stays in findPurchasableVariants. The cart calls this
+// only for lines that can no longer be bought, so the customer can tell what
+// was removed from the shop.
+// Returns a Map: variantId (string) -> { sku, size, color, productTitle,
+// productSlug }. An id that does not exist at all is missing from the Map.
+export const findVariantDisplayDetails = async (variantIds) => {
+  const variants = await Variant.find({ _id: { $in: variantIds } })
+    .select("productId sku size color")
+    .lean();
+
+  const products = await Product.find({
+    _id: { $in: variants.map((v) => v.productId) },
+  })
+    .select("title slug")
+    .lean();
+
+  const productById = new Map(products.map((p) => [String(p._id), p]));
+
+  return new Map(
+    variants.map((variant) => {
+      const product = productById.get(String(variant.productId));
+      return [
+        String(variant._id),
+        {
+          sku: variant.sku,
+          size: variant.size ?? null,
+          color: variant.color ?? null,
+          productTitle: product?.title ?? null,
+          productSlug: product?.slug ?? null,
+        },
+      ];
+    }),
+  );
+};
