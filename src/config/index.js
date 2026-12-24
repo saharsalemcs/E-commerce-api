@@ -64,6 +64,9 @@ const envSchema = z.object({
   RESET_PASSWORD_RATE_LIMIT: z.coerce.number().int().min(1).default(5),
   CHANGE_PASSWORD_RATE_LIMIT: z.coerce.number().int().min(1).default(5),
 
+  // Maximum number of lines (different variants) in one cart.
+  CART_MAX_LINES: z.coerce.number().int().min(1).max(200).default(50),
+
   RESEND_API_KEY: z
     .string()
     .startsWith("re_", { message: "must start with re_" }),
@@ -113,6 +116,9 @@ const config = Object.freeze({
     forgotPassword: env.FORGOT_PASSWORD_RATE_LIMIT,
     resetPassword: env.RESET_PASSWORD_RATE_LIMIT,
     changePassword: env.CHANGE_PASSWORD_RATE_LIMIT,
+  }),
+  cart: Object.freeze({
+    maxLines: env.CART_MAX_LINES,
   }),
   email: Object.freeze({
     resendApiKey: env.RESEND_API_KEY,
