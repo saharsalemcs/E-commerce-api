@@ -15,3 +15,13 @@ export const getCartController = async (req, res) => {
 
   sendSuccess(res, { data: { cart } });
 };
+
+export const updateCartItemController = async (req, res) => {
+  const { item, cartItemCount } = await cartService.updateCartItemQuantity(
+    req.user.id,
+    req.validated.params.variantId,
+    req.validated.body.quantity,
+  );
+
+  sendSuccess(res, { data: { item, cartItemCount } });
+};

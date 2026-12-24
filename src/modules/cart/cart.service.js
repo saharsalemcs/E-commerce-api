@@ -8,6 +8,8 @@ import { Cart, MAX_ITEM_QUANTITY } from "./cart.model.js";
 
 const MAX_ATTEMPTS = 3;
 
+const maxLineQuantity = (variant) => Math.min(MAX_ITEM_QUANTITY, variant.stock);
+
 const limitError = (stock) =>
   new AppError(
     stock < MAX_ITEM_QUANTITY
@@ -31,7 +33,7 @@ export const addCartItem = async (actor, { variantId, quantity }) => {
 
   if (!variant) throw new AppError("Variant not found", 404);
 
-  const limit = Math.min(MAX_ITEM_QUANTITY, variant.stock);
+  const limit = maxLineQuantity(variant);
   if (quantity > limit) throw limitError(variant.stock);
 
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
@@ -151,4 +153,24 @@ export const getCart = async (userId) => {
   );
 
   return priceCartLines(cartItems, purchasable);
+};
+
+export const updateCartItemQuantity = async (userId, variantId, quantity) => {
+  const variant = await findPurchasableVariant(variantId);
+  if (!variant) throw new AppError("Variant not found", 404);
+
+  if (quantity > maxLineQuantity(variant)) throw limitError(variant.stock);
+
+  const cart = await Cart.findOneAndUpdate(
+    { userId, "items.variantId": variantId },
+    { $set: { "items.$.quantity": quantity } },
+    { returnDocument: "after" },
+  );
+
+  if (!cart) throw new AppError("Cart item not found", 404);
+
+  return {
+    item: { variantId, quantity: findLine(cart, variantId).quantity },
+    cartItemCount: countPieces(cart),
+  };
 };
