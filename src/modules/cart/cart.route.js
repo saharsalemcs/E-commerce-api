@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { validate } from "../../common/middlewares/validate.js";
 import { ROLES } from "../../common/constants/roles.js";
-import { addCartItemController } from "./cart.controller.js";
+import { addCartItemController, getCartController } from "./cart.controller.js";
 import { addCartItemBodySchema } from "./cart.validation.js";
 import { authenticate, authorize } from "../auth/auth.middleware.js";
 
@@ -16,5 +16,7 @@ router.post(
   validate({ body: addCartItemBodySchema }),
   addCartItemController,
 );
+
+router.get("/", getCartController);
 
 export default router;

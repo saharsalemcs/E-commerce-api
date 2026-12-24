@@ -9,3 +9,9 @@ export const addCartItemController = async (req, res) => {
 
   sendSuccess(res, { data: { item, cartItemCount } });
 };
+
+export const getCartController = async (req, res) => {
+  const cart = await cartService.getCart(req.user.id);
+
+  sendSuccess(res, { data: { cart } });
+};
