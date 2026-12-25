@@ -64,6 +64,18 @@ export const listAddresses = async (userId) => {
   );
 };
 
+export const getUserAddress = async (userId, addressId) => {
+  const user = await User.findOne({
+    _id: userId,
+    "addresses._id": addressId,
+  }).select("+addresses");
+
+  const address = user?.addresses.id(addressId);
+  if (!address) throw new AppError("Address not found", 404);
+
+  return address;
+};
+
 // PATCH /api/v1/users/me/addresses/:addressId
 export const updateAddress = async (userId, addressId, data) => {
   const id = new mongoose.Types.ObjectId(addressId);

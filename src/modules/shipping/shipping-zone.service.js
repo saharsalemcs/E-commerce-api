@@ -38,6 +38,13 @@ export const getShippingZone = async (id) => {
   return { shippingZone };
 };
 
+export const findActiveZoneByGovernorate = async (governorate) => {
+  return ShippingZone.findOne({
+    governorates: governorate,
+    isActive: true,
+  }).lean();
+};
+
 export const createShippingZone = async (actor, body) => {
   const { name, governorates, fee, isActive } = body;
 
