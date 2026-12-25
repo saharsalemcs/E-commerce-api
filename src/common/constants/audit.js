@@ -3,6 +3,7 @@ export const AUDIT_ENTITY_TYPES = Object.freeze({
   PRODUCT: "product",
   VARIANT: "variant",
   SHIPPING_ZONE: "shipping_zone",
+  COUPON: "coupon",
 });
 
 export const AUDIT_ACTIONS = Object.freeze({
@@ -17,4 +18,5 @@ export const AUDIT_ACTIONS = Object.freeze({
 
   SHIPPING_ZONE_CREATED: "shipping_zone.created",
   SHIPPING_ZONE_FEE_CHANGED: "shipping_zone.fee_changed",
+  COUPON_CREATED: "coupon.created",
 });

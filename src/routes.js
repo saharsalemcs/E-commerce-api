@@ -12,6 +12,7 @@ import productAdminRouter from "./modules/catalog/products/product.admin.route.j
 import variantAdminRouter from "./modules/catalog/variants/variant.admin.route.js";
 import inventoryAdjustmentRouter from "./modules/catalog/inventory/inventory.admin.route.js";
 import shippingZoneAdminRouter from "./modules/shipping/shipping-zone.admin.route.js";
+import couponAdminRouter from "./modules/coupons/coupon.admin.route.js";
 import cartRouter from "./modules/cart/cart.route.js";
 
 const router = express.Router();
@@ -38,5 +39,6 @@ router.use(
   inventoryAdjustmentRouter,
 );
 router.use("/admin/shipping-zones", shippingZoneAdminRouter);
+router.use("/admin/coupons", couponAdminRouter);
 
 export default router;
