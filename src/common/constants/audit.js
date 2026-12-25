@@ -18,5 +18,8 @@ export const AUDIT_ACTIONS = Object.freeze({
 
   SHIPPING_ZONE_CREATED: "shipping_zone.created",
   SHIPPING_ZONE_FEE_CHANGED: "shipping_zone.fee_changed",
+
   COUPON_CREATED: "coupon.created",
+  COUPON_UPDATED: "coupon.updated",
+  COUPON_DEACTIVATED: "coupon.deactivated",
 });

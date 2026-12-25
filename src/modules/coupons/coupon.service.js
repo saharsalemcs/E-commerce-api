@@ -1,11 +1,12 @@
 import mongoose from "mongoose";
-import { Coupon } from "./coupon.model.js";
+import { Coupon, COUPON_TYPES } from "./coupon.model.js";
 import { recordAudit } from "../audit/audit.service.js";
 import {
   AUDIT_ACTIONS,
   AUDIT_ENTITY_TYPES,
 } from "../../common/constants/audit.js";
 import AppError from "../../common/errors/AppError.js";
+import { paginate } from "../../common/utils/pagination.js";
 
 const AUDITED_FIELDS = [
   "code",
@@ -62,4 +63,193 @@ export const getCoupon = async (couponId) => {
 
   if (!coupon) throw new AppError("Coupon not found", 404);
   return coupon;
+};
+
+const statusFilter = (status, now) => {
+  switch (status) {
+    case "inactive":
+      return { isActive: false };
+    case "upcoming":
+      return { isActive: true, startsAt: { $gt: now } };
+    case "expired":
+      return { isActive: true, expiresAt: { $lte: now } };
+    case "active":
+      return {
+        isActive: true,
+        startsAt: { $lte: now },
+        expiresAt: { $gt: now },
+      };
+    default:
+      return {};
+  }
+};
+
+export const listCoupons = async ({ page, limit, status }) => {
+  const filter = statusFilter(status, new Date());
+
+  const { items, meta } = await paginate(Coupon, { filter, page, limit });
+
+  return { coupons: items, meta };
+};
+
+const LOCKED_AFTER_USE = ["value", "maxDiscount", "minSubtotal"];
+
+const UPDATE_AUDITED_FIELDS = [
+  "value",
+  "maxDiscount",
+  "minSubtotal",
+  "startsAt",
+  "expiresAt",
+  "usageLimit",
+];
+
+const sameValue = (a, b) => {
+  if (a instanceof Date && b instanceof Date)
+    return a.getTime() === b.getTime();
+  return (a ?? null) === (b ?? null);
+};
+
+const auditActor = (actor) => ({ id: actor.id, role: actor.role });
+
+export const updateCoupon = async (actor, couponId, body) => {
+  return mongoose.connection.transaction(async (session) => {
+    const current = await Coupon.findById(couponId).session(session);
+    if (!current) throw new AppError("Coupon not found", 404);
+
+    const changed = Object.keys(body).filter(
+      (field) => !sameValue(body[field], current[field]),
+    );
+    if (changed.length === 0) return current;
+
+    const next = (field) =>
+      body[field] === undefined ? current[field] : body[field];
+
+    if (next("expiresAt") <= next("startsAt")) {
+      throw new AppError("expiresAt must be after startsAt", 400);
+    }
+    if (current.type === COUPON_TYPES.PERCENT && next("value") > 100) {
+      throw new AppError("A percent coupon value cannot be above 100", 400);
+    }
+    if (
+      current.type === COUPON_TYPES.FIXED &&
+      typeof body.maxDiscount === "number"
+    ) {
+      throw new AppError(
+        "maxDiscount is only allowed for percent coupons",
+        400,
+      );
+    }
+
+    const $set = {};
+    const $unset = {};
+    for (const field of changed) {
+      if (body[field] === null) $unset[field] = "";
+      else $set[field] = body[field];
+    }
+    const update = {};
+    if (Object.keys($set).length > 0) update.$set = $set;
+    if (Object.keys($unset).length > 0) update.$unset = $unset;
+
+    const lockedChange = changed.some((f) => LOCKED_AFTER_USE.includes(f));
+    const filter = { _id: couponId };
+    if (lockedChange) {
+      filter.usedCount = 0;
+    } else if (
+      changed.includes("usageLimit") &&
+      typeof body.usageLimit === "number"
+    ) {
+      filter.usedCount = { $lte: body.usageLimit };
+    }
+
+    const updated = await Coupon.findOneAndUpdate(filter, update, {
+      session,
+      returnDocument: "after",
+    });
+
+    if (!updated) {
+      const now = await Coupon.findById(couponId).session(session);
+      if (!now) throw new AppError("Coupon not found", 404);
+
+      if (lockedChange && now.usedCount > 0) {
+        throw new AppError(
+          "value, maxDiscount and minSubtotal cannot change after the coupon has been used",
+          409,
+        );
+      }
+      if (
+        changed.includes("usageLimit") &&
+        typeof body.usageLimit === "number" &&
+        body.usageLimit < now.usedCount
+      ) {
+        throw new AppError(
+          `usageLimit cannot be below the used count (${now.usedCount})`,
+          409,
+        );
+      }
+      throw new AppError("The coupon changed meanwhile, please try again", 409);
+    }
+
+    const changes = Object.fromEntries(
+      UPDATE_AUDITED_FIELDS.filter((field) => changed.includes(field)).map(
+        (field) => [
+          field,
+          { before: current[field] ?? null, after: updated[field] ?? null },
+        ],
+      ),
+    );
+    if (Object.keys(changes).length > 0) {
+      await recordAudit(
+        {
+          actor: auditActor(actor),
+          action: AUDIT_ACTIONS.COUPON_UPDATED,
+          entityType: AUDIT_ENTITY_TYPES.COUPON,
+          entityId: updated._id,
+          changes,
+        },
+        { session },
+      );
+    }
+
+    if (changed.includes("isActive") && updated.isActive === false) {
+      await recordAudit(
+        {
+          actor: auditActor(actor),
+          action: AUDIT_ACTIONS.COUPON_DEACTIVATED,
+          entityType: AUDIT_ENTITY_TYPES.COUPON,
+          entityId: updated._id,
+          changes: { isActive: { before: true, after: false } },
+        },
+        { session },
+      );
+    }
+
+    return updated;
+  });
+};
+
+export const deactivateCoupon = async (actor, couponId) => {
+  return mongoose.connection.transaction(async (session) => {
+    const coupon = await Coupon.findOneAndUpdate(
+      { _id: couponId, isActive: true },
+      { $set: { isActive: false } },
+      { returnDocument: "after", session },
+    );
+
+    if (!coupon) {
+      const exists = await Coupon.exists({ _id: couponId }).session(session);
+      if (!exists) throw new AppError("Coupon not found", 404);
+      return;
+    }
+
+    await recordAudit(
+      {
+        actor: auditActor(actor),
+        action: AUDIT_ACTIONS.COUPON_DEACTIVATED,
+        entityType: AUDIT_ENTITY_TYPES.COUPON,
+        entityId: coupon._id,
+        changes: { isActive: { before: true, after: false } },
+      },
+      { session },
+    );
+  });
 };
