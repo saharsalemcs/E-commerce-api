@@ -7,20 +7,14 @@ import {
 } from "../catalog/variants/variant.service.js";
 import { findActiveZoneByGovernorate } from "../shipping/shipping-zone.service.js";
 import { getUserAddress } from "../users/addresses/address.service.js";
+import { COUPON_TYPES } from "../coupons/coupon.model.js";
+import { getApplicableCoupon } from "../coupons/coupon.service.js";
 
-// Why a cart line cannot be bought as it is now (GET /cart and the quote).
 export const LINE_ISSUES = Object.freeze({
   UNAVAILABLE: "unavailable",
   INSUFFICIENT_STOCK: "insufficient_stock",
 });
 
-// Pure calculation, no database. `available` means "can be bought as it is
-// now"; only those lines are in the subtotal. A line that cannot be bought says
-// why in `issue`, and a line with too little stock also says how many pieces
-// are left in `availableQuantity`.
-// `unavailableDetails` gives the name of the lines that are no longer in the
-// shop (variantId string -> display details). It is optional: without it, a
-// line that is no longer in the shop has no name.
 export const priceCartLines = (
   cartItems,
   purchasable,
@@ -97,7 +91,21 @@ const issueMessage = (line) =>
     ? `Only ${line.availableQuantity} left in stock`
     : "This item is no longer available";
 
-export const buildQuote = async (userId, addressId) => {
+export const calculateDiscount = ({ type, value, maxDiscount }, subtotal) => {
+  let discount;
+
+  if (type === COUPON_TYPES.PERCENT) {
+    const totalPercent = subtotal * value;
+    discount = (totalPercent - (totalPercent % 100)) / 100;
+    if (maxDiscount != null) discount = Math.min(maxDiscount, discount);
+  } else {
+    discount = value;
+  }
+
+  return Math.min(discount, subtotal);
+};
+
+export const buildQuote = async (userId, addressId, couponCode) => {
   const { items, subtotal } = await priceCart(userId);
 
   if (items.length === 0) {
@@ -128,7 +136,19 @@ export const buildQuote = async (userId, addressId) => {
     throw new AppError(`We do not deliver to ${address.governorate} yet`, 409);
   }
 
-  const discount = 0;
+  let discount = 0;
+  let appliedCoupon = null;
+
+  if (couponCode) {
+    const coupon = await getApplicableCoupon(couponCode, subtotal, new Date());
+    discount = calculateDiscount(coupon, subtotal);
+    appliedCoupon = {
+      code: coupon.code,
+      type: coupon.type,
+      value: coupon.value,
+    };
+  }
+
   const shippingFee = zone.fee;
   const total = subtotal - discount + shippingFee;
 
@@ -139,5 +159,6 @@ export const buildQuote = async (userId, addressId) => {
     discount,
     total,
     currency: CURRENCY,
+    coupon: appliedCoupon,
   };
 };
