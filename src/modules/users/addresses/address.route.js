@@ -22,6 +22,10 @@ router
 
 router
   .route("/:addressId")
+  .get(
+    validate({ params: addressParamsSchema }),
+    addressesController.getAddressController,
+  )
   .patch(
     validate({ params: addressParamsSchema, body: updateAddressBodySchema }),
     addressesController.updateAddressController,

@@ -16,6 +16,15 @@ export const listAddressesController = async (req, res) => {
   sendSuccess(res, { data: { addresses } });
 };
 
+export const getAddressController = async (req, res) => {
+  const address = await addressService.getUserAddress(
+    req.user._id,
+    req.validated.params.addressId,
+  );
+
+  sendSuccess(res, { data: { address } });
+};
+
 export const updateAddressController = async (req, res) => {
   const address = await addressService.updateAddress(
     req.user._id,
