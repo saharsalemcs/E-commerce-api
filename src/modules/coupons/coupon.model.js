@@ -5,6 +5,16 @@ export const COUPON_TYPES = Object.freeze({
   FIXED: "fixed",
 });
 
+// Why a coupon code cannot be applied to a quote (and later to an order).
+export const COUPON_REJECTIONS = Object.freeze({
+  NOT_FOUND: "not_found",
+  INACTIVE: "inactive",
+  NOT_STARTED: "not_started",
+  EXPIRED: "expired",
+  USAGE_LIMIT_REACHED: "usage_limit_reached",
+  BELOW_MINIMUM: "below_minimum",
+});
+
 const isInteger = {
   validator: Number.isInteger,
   message: "{PATH} must be an integer",

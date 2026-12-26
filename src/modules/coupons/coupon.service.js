@@ -1,5 +1,5 @@
 import mongoose from "mongoose";
-import { Coupon, COUPON_TYPES } from "./coupon.model.js";
+import { Coupon, COUPON_TYPES, COUPON_REJECTIONS } from "./coupon.model.js";
 import { recordAudit } from "../audit/audit.service.js";
 import {
   AUDIT_ACTIONS,
@@ -252,4 +252,63 @@ export const deactivateCoupon = async (actor, couponId) => {
       { session },
     );
   });
+};
+
+const couponRejection = (statusCode, reason, message, extra = {}) =>
+  new AppError(message, statusCode, [
+    { field: "couponCode", message, reason, ...extra },
+  ]);
+
+// Returns the coupon when it can be applied to this subtotal, otherwise throws
+// with a distinct `reason`. Unknown code: 404; any other reason: 409.
+// The usage limit is a friendly read only; the guarantee is the conditional
+// update inside the order transaction (P5-T02).
+export const getApplicableCoupon = async (code, subtotal, now = new Date()) => {
+  const coupon = await Coupon.findOne({ code }).lean();
+
+  if (!coupon) {
+    throw couponRejection(
+      404,
+      COUPON_REJECTIONS.NOT_FOUND,
+      "This coupon code does not exist",
+    );
+  }
+  if (!coupon.isActive) {
+    throw couponRejection(
+      409,
+      COUPON_REJECTIONS.INACTIVE,
+      "This coupon is no longer active",
+    );
+  }
+  if (coupon.startsAt > now) {
+    throw couponRejection(
+      409,
+      COUPON_REJECTIONS.NOT_STARTED,
+      "This coupon is not valid yet",
+    );
+  }
+  if (coupon.expiresAt <= now) {
+    throw couponRejection(
+      409,
+      COUPON_REJECTIONS.EXPIRED,
+      "This coupon has expired",
+    );
+  }
+  if (coupon.usageLimit != null && coupon.usedCount >= coupon.usageLimit) {
+    throw couponRejection(
+      409,
+      COUPON_REJECTIONS.USAGE_LIMIT_REACHED,
+      "This coupon has reached its usage limit",
+    );
+  }
+  if (subtotal < coupon.minSubtotal) {
+    throw couponRejection(
+      409,
+      COUPON_REJECTIONS.BELOW_MINIMUM,
+      "Your order is below the minimum amount for this coupon",
+      { minSubtotal: coupon.minSubtotal },
+    );
+  }
+
+  return coupon;
 };
