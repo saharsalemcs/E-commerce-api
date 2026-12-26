@@ -1,0 +1,5 @@
+import { z } from "zod";
+
+export const quoteBodySchema = z.strictObject({
+  addressId: z.string().regex(/^[a-f\d]{24}$/i, "Invalid id"),
+});
