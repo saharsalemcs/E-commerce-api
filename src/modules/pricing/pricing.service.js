@@ -41,6 +41,7 @@ export const priceCartLines = (
     }
 
     const details = {
+      productId: variant.productId,
       variantId,
       productTitle: variant.productTitle,
       productSlug: variant.productSlug,
@@ -105,7 +106,10 @@ export const calculateDiscount = ({ type, value, maxDiscount }, subtotal) => {
   return Math.min(discount, subtotal);
 };
 
-export const buildQuote = async (userId, addressId, couponCode) => {
+// The single checkout calculation, shared by the quote and order creation. It
+// returns the full records (address, zone, coupon) so the order can take its
+// snapshot from the same read that produced the total.
+export const priceCheckout = async (userId, addressId, couponCode) => {
   const { items, subtotal } = await priceCart(userId);
 
   if (items.length === 0) {
@@ -137,16 +141,11 @@ export const buildQuote = async (userId, addressId, couponCode) => {
   }
 
   let discount = 0;
-  let appliedCoupon = null;
+  let coupon = null;
 
   if (couponCode) {
-    const coupon = await getApplicableCoupon(couponCode, subtotal, new Date());
+    coupon = await getApplicableCoupon(couponCode, subtotal, new Date());
     discount = calculateDiscount(coupon, subtotal);
-    appliedCoupon = {
-      code: coupon.code,
-      type: coupon.type,
-      value: coupon.value,
-    };
   }
 
   const shippingFee = zone.fee;
@@ -154,11 +153,32 @@ export const buildQuote = async (userId, addressId, couponCode) => {
 
   return {
     items,
+    address,
+    zone,
+    coupon,
     subtotal,
     shippingFee,
     discount,
     total,
     currency: CURRENCY,
-    coupon: appliedCoupon,
+  };
+};
+
+export const buildQuote = async (userId, addressId, couponCode) => {
+  const { items, subtotal, shippingFee, discount, total, currency, coupon } =
+    await priceCheckout(userId, addressId, couponCode);
+
+  return {
+    items,
+    subtotal,
+    shippingFee,
+    discount,
+    total,
+    currency,
+    coupon: coupon && {
+      code: coupon.code,
+      type: coupon.type,
+      value: coupon.value,
+    },
   };
 };
