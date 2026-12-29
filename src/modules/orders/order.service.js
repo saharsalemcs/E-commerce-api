@@ -1,0 +1,120 @@
+import AppError from "../../common/errors/AppError.js";
+import { ROLES } from "../../common/constants/roles.js";
+import { clearCart } from "../cart/cart.service.js";
+import { priceCheckout } from "../pricing/pricing.service.js";
+import { Order } from "./order.model.js";
+import { generateOrderNumber } from "./orderNumber.js";
+import {
+  ORDER_STATUSES,
+  ORDER_STATUS_LABELS,
+  PAYMENT_STATUS_LABELS,
+} from "./orderConstants.js";
+
+const MAX_ATTEMPTS = 3;
+
+const toOrderItem = (line) => ({
+  productId: line.productId,
+  variantId: line.variantId,
+  sku: line.sku,
+  title: line.productTitle,
+  size: line.size ?? undefined,
+  color: line.color ?? undefined,
+  unitPrice: line.unitPrice,
+  quantity: line.quantity,
+  lineTotal: line.lineTotal,
+});
+
+const toShippingAddress = (address) => ({
+  recipientName: address.recipientName,
+  phone: address.phone,
+  governorate: address.governorate,
+  city: address.city,
+  street: address.street,
+  building: address.building,
+  apartment: address.apartment,
+  notes: address.notes,
+});
+
+const toCouponSnapshot = (coupon) =>
+  coupon
+    ? {
+        couponId: coupon._id,
+        code: coupon.code,
+        type: coupon.type,
+        value: coupon.value,
+        maxDiscount: coupon.maxDiscount,
+      }
+    : undefined;
+
+export const toOrderResponse = (order) => {
+  const {
+    userId,
+    __v,
+    paidById,
+    cancelledById,
+    statusHistory,
+    ...publicFields
+  } = order.toObject();
+
+  return {
+    ...publicFields,
+    statusLabel: ORDER_STATUS_LABELS[order.status],
+    paymentStatusLabel: PAYMENT_STATUS_LABELS[order.paymentStatus],
+    statusHistory: statusHistory.map(({ byId, ...entry }) => entry),
+  };
+};
+
+const insertOrder = async (data) => {
+  for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
+    try {
+      return await Order.create({
+        ...data,
+        orderNumber: generateOrderNumber(),
+      });
+    } catch (err) {
+      if (err.code === 11000 && err.keyPattern?.orderNumber) continue;
+      throw err;
+    }
+  }
+
+  throw new AppError("Could not place the order, please try again", 409);
+};
+
+export const createOrder = async (
+  userId,
+  { addressId, couponCode, expectedTotal, paymentMethod },
+) => {
+  const checkout = await priceCheckout(userId, addressId, couponCode);
+
+  if (expectedTotal !== undefined && expectedTotal !== checkout.total) {
+    const message = "The total has changed";
+    throw new AppError(message, 409, [
+      { field: "body.expectedTotal", message, total: checkout.total },
+    ]);
+  }
+
+  const order = await insertOrder({
+    userId,
+    items: checkout.items.map(toOrderItem),
+    shippingAddress: toShippingAddress(checkout.address),
+    coupon: toCouponSnapshot(checkout.coupon),
+    subtotal: checkout.subtotal,
+    discount: checkout.discount,
+    shippingZoneName: checkout.zone.name,
+    shippingFee: checkout.shippingFee,
+    total: checkout.total,
+    currency: checkout.currency,
+    paymentMethod,
+    statusHistory: [
+      {
+        status: ORDER_STATUSES.PENDING,
+        byId: userId,
+        byRole: ROLES.CUSTOMER,
+      },
+    ],
+  });
+
+  await clearCart(userId);
+
+  return toOrderResponse(order);
+};

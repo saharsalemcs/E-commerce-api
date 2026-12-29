@@ -15,6 +15,7 @@ import shippingZoneAdminRouter from "./modules/shipping/shipping-zone.admin.rout
 import couponAdminRouter from "./modules/coupons/coupon.admin.route.js";
 import cartRouter from "./modules/cart/cart.route.js";
 import checkoutRouter from "./modules/checkout/checkout.route.js";
+import orderRouter from "./modules/orders/order.route.js";
 
 const router = express.Router();
 
@@ -30,6 +31,7 @@ router.use("/categories", categoryRouter);
 router.use("/products", productRouter);
 router.use("/cart", cartRouter);
 router.use("/checkout", checkoutRouter);
+router.use("/orders", orderRouter);
 // Staff-only routes live under /admin (API convention).
 router.use("/admin/users", userAdminRouter);
 router.use("/admin/audit-logs", auditRouter);
