@@ -10,6 +10,8 @@ import {
   PAYMENT_STATUS_LABELS,
 } from "./orderConstants.js";
 import mongoose from "mongoose";
+import { deductStockForOrder } from "../catalog/inventory/inventory.service.js";
+import { consumeCoupon } from "../coupons/coupon.service.js";
 
 const MAX_ATTEMPTS = 3;
 
@@ -103,6 +105,19 @@ const placeOrder = async (userId, input, session) => {
     ],
     { session },
   );
+
+  await deductStockForOrder(
+    {
+      actor: { id: userId, role: ROLES.CUSTOMER },
+      orderId: order._id,
+      items: order.items,
+    },
+    { session },
+  );
+
+  if (checkout.coupon) {
+    await consumeCoupon(checkout.coupon._id, { session });
+  }
 
   await clearCart(userId, { session });
 

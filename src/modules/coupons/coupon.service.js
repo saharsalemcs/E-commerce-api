@@ -259,6 +259,17 @@ const couponRejection = (statusCode, reason, message, extra = {}) =>
     { field: "couponCode", message, reason, ...extra },
   ]);
 
+const usageLimitError = () =>
+  couponRejection(
+    409,
+    COUPON_REJECTIONS.USAGE_LIMIT_REACHED,
+    "This coupon has reached its usage limit",
+  );
+
+// Returns the coupon when it can be applied to this subtotal, otherwise throws
+// with a distinct `reason`. Unknown code: 404; any other reason: 409.
+// The usage limit is a friendly read only; the guarantee is the conditional
+// update in `consumeCoupon`, inside the order transaction.
 export const getApplicableCoupon = async (
   code,
   subtotal,
@@ -298,11 +309,7 @@ export const getApplicableCoupon = async (
     );
   }
   if (coupon.usageLimit != null && coupon.usedCount >= coupon.usageLimit) {
-    throw couponRejection(
-      409,
-      COUPON_REJECTIONS.USAGE_LIMIT_REACHED,
-      "This coupon has reached its usage limit",
-    );
+    throw usageLimitError();
   }
   if (subtotal < coupon.minSubtotal) {
     throw couponRejection(
@@ -314,4 +321,25 @@ export const getApplicableCoupon = async (
   }
 
   return coupon;
+};
+
+// Counts one use of the coupon, only while the limit is not reached (no limit =
+// unlimited). The check and the write are one update. It must run inside the
+// order transaction, so a later failure also gives the use back.
+export const consumeCoupon = async (couponId, { session }) => {
+  const result = await Coupon.updateOne(
+    {
+      _id: couponId,
+      $or: [
+        { usageLimit: null },
+        { $expr: { $lt: ["$usedCount", "$usageLimit"] } },
+      ],
+    },
+    { $inc: { usedCount: 1 } },
+    { session },
+  );
+
+  if (result.matchedCount === 0) {
+    throw usageLimitError();
+  }
 };
