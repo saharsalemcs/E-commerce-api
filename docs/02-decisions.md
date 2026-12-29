@@ -36,6 +36,12 @@
 - A frontend can split on `.` to place the message under the right form field.
 - Matches the `details` shape already used for Mongoose validation errors in P1-T05.
 
+## Web client (2026-12-29)
+- The learner added a web frontend, to see the backend working as a full site. It lives in a separate folder, `../E-Commerce-web`, with its own tasks in `docs/tasks.md` there.
+- **Claude writes the frontend code.** This repo is unchanged: backend only, the learner writes the code, Claude mentors.
+- Stack: Next.js (App Router), JavaScript, Tailwind CSS. UI language: English. Started as React + Vite and changed to Next.js by the learner on the same day.
+- Frontend tasks that need unfinished backend tasks wait for them.
+
 ## Confirmed in the Understand step (2026-11-22)
 - Cash on Delivery only. The Order has `paymentMethod` and `paymentStatus` fields (default status for COD is pending) so a gateway can be added later without redesigning the Order.
 - Product `images` is an array of URL strings until file upload is learned.

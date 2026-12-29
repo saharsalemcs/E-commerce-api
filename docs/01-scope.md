@@ -20,7 +20,7 @@ This file **overrides** the brief wherever they differ. Scope rule: the MVP cont
 | EC-12 | Order fulfilment | **MVP** | Admin order queue. Status flow accepted -> packing -> shipped -> delivered with permitted cancellation paths. |
 | EC-13 | Returns / refunds | **Stretch (last phase)** | Basic return-request recording only. Provider refunds are deferred. |
 | EC-14 | AI shopping chat | **Out** | Not backend-learning scope. Also all `EC-AI-*` items and brief sections 12-14. |
-| EC-15 | Customer mobile | **Out** | Backend only. |
+| EC-15 | Customer mobile | **Out** | No mobile app. The web client is a separate project, see `02-decisions.md`. |
 | EC-16 | Notifications / reports | **Stretch (last phase)** | Order-confirmation and status emails via Resend, and a simple dashboard (revenue, order count, low stock). |
 
 ## 2. Other parts of the brief
@@ -31,7 +31,7 @@ This file **overrides** the brief wherever they differ. Scope rule: the MVP cont
 | Audit log (financial / inventory changes with user and timestamp) | **MVP, late phase.** A collection that records who changed what and when. |
 | Section 06 business invariants | **MVP**, except the payment-related ones (payment attempts, provider event deduplication, payment verification), which are deferred. |
 | Section 07 architecture | **Modular monolith.** Stack changed to Express 5 + MongoDB/Mongoose + Zod (see `02-decisions.md`). The brief's PostgreSQL / NestJS suggestions do not apply. |
-| Section 08 interface requirements | **Out** (no UI). Keep the shared expectations that affect the API: clear validation messages, human-readable status labels, unique order references, EGP currency, Africa/Cairo display time. |
+| Section 08 interface requirements | **Not a backend requirement** (the web client in `../E-Commerce-web` is separate and written by Claude). Keep the shared expectations that affect the API: clear validation messages, human-readable status labels, unique order references, EGP currency, Africa/Cairo display time. |
 | Section 09 non-functional | **Stock safety**: in. **Operational basics** (validation, secure secrets, rate limiting, audit logs): in. **Webhook trust / retries / payment recovery**: deferred. **Chat accuracy**: out. HTTPS and backups are deployment concerns: out. |
 | Section 09 mentor scenarios | **01** (variants, separate stock) and **02** (coupon, quote equals stored total): in. **03-05** (payment and webhooks): deferred. **06** (chatbot): out. |
 | Sections 10-11 delivery plan, demo, rubric | Not applicable (solo learning, no deadline). Keep the useful parts: seed script, README, ERD, Postman collection. |
