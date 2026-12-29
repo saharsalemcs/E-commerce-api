@@ -9,6 +9,7 @@ import {
   ORDER_STATUS_LABELS,
   PAYMENT_STATUS_LABELS,
 } from "./orderConstants.js";
+import mongoose from "mongoose";
 
 const MAX_ATTEMPTS = 3;
 
@@ -64,27 +65,11 @@ export const toOrderResponse = (order) => {
   };
 };
 
-const insertOrder = async (data) => {
-  for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
-    try {
-      return await Order.create({
-        ...data,
-        orderNumber: generateOrderNumber(),
-      });
-    } catch (err) {
-      if (err.code === 11000 && err.keyPattern?.orderNumber) continue;
-      throw err;
-    }
-  }
-
-  throw new AppError("Could not place the order, please try again", 409);
-};
-
-export const createOrder = async (
-  userId,
-  { addressId, couponCode, expectedTotal, paymentMethod },
-) => {
-  const checkout = await priceCheckout(userId, addressId, couponCode);
+const placeOrder = async (userId, input, session) => {
+  const { addressId, couponCode, expectedTotal, paymentMethod } = input;
+  const checkout = await priceCheckout(userId, addressId, couponCode, {
+    session,
+  });
 
   if (expectedTotal !== undefined && expectedTotal !== checkout.total) {
     const message = "The total has changed";
@@ -92,29 +77,50 @@ export const createOrder = async (
       { field: "body.expectedTotal", message, total: checkout.total },
     ]);
   }
-
-  const order = await insertOrder({
-    userId,
-    items: checkout.items.map(toOrderItem),
-    shippingAddress: toShippingAddress(checkout.address),
-    coupon: toCouponSnapshot(checkout.coupon),
-    subtotal: checkout.subtotal,
-    discount: checkout.discount,
-    shippingZoneName: checkout.zone.name,
-    shippingFee: checkout.shippingFee,
-    total: checkout.total,
-    currency: checkout.currency,
-    paymentMethod,
-    statusHistory: [
+  const [order] = await Order.create(
+    [
       {
-        status: ORDER_STATUSES.PENDING,
-        byId: userId,
-        byRole: ROLES.CUSTOMER,
+        orderNumber: generateOrderNumber(),
+        userId,
+        items: checkout.items.map(toOrderItem),
+        shippingAddress: toShippingAddress(checkout.address),
+        coupon: toCouponSnapshot(checkout.coupon),
+        subtotal: checkout.subtotal,
+        discount: checkout.discount,
+        shippingZoneName: checkout.zone.name,
+        shippingFee: checkout.shippingFee,
+        total: checkout.total,
+        currency: checkout.currency,
+        paymentMethod,
+        statusHistory: [
+          {
+            status: ORDER_STATUSES.PENDING,
+            byId: userId,
+            byRole: ROLES.CUSTOMER,
+          },
+        ],
       },
     ],
-  });
+    { session },
+  );
 
-  await clearCart(userId);
+  await clearCart(userId, { session });
 
-  return toOrderResponse(order);
+  return order;
+};
+
+export const createOrder = async (userId, input) => {
+  for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
+    try {
+      let order;
+      await mongoose.connection.transaction(async (session) => {
+        order = await placeOrder(userId, input, session);
+      });
+      return toOrderResponse(order);
+    } catch (err) {
+      if (err.code === 11000 && err.keyPattern?.orderNumber) continue;
+      throw err;
+    }
+  }
+  throw new AppError("Could not place the order, please try again", 409);
 };

@@ -69,19 +69,22 @@ export const priceCartLines = (
   return { items, subtotal };
 };
 
-export const priceCart = async (userId) => {
-  const cart = await Cart.findOne({ userId }).select("items").lean();
+export const priceCart = async (userId, { session } = {}) => {
+  const cart = await Cart.findOne({ userId })
+    .select("items")
+    .session(session ?? null)
+    .lean();
   const cartItems = cart?.items ?? [];
 
   if (cartItems.length === 0) return { items: [], subtotal: 0 };
 
   const variantIds = cartItems.map((item) => item.variantId);
-  const purchasable = await findPurchasableVariants(variantIds);
+  const purchasable = await findPurchasableVariants(variantIds, { session });
 
   const missingIds = variantIds.filter((id) => !purchasable.has(String(id)));
   const unavailableDetails =
     missingIds.length > 0
-      ? await findVariantDisplayDetails(missingIds)
+      ? await findVariantDisplayDetails(missingIds, { session })
       : new Map();
 
   return priceCartLines(cartItems, purchasable, unavailableDetails);
@@ -109,8 +112,13 @@ export const calculateDiscount = ({ type, value, maxDiscount }, subtotal) => {
 // The single checkout calculation, shared by the quote and order creation. It
 // returns the full records (address, zone, coupon) so the order can take its
 // snapshot from the same read that produced the total.
-export const priceCheckout = async (userId, addressId, couponCode) => {
-  const { items, subtotal } = await priceCart(userId);
+export const priceCheckout = async (
+  userId,
+  addressId,
+  couponCode,
+  { session } = {},
+) => {
+  const { items, subtotal } = await priceCart(userId, { session });
 
   if (items.length === 0) {
     throw new AppError("Your cart is empty", 409);
@@ -133,9 +141,11 @@ export const priceCheckout = async (userId, addressId, couponCode) => {
     );
   }
 
-  const address = await getUserAddress(userId, addressId);
+  const address = await getUserAddress(userId, addressId, { session });
 
-  const zone = await findActiveZoneByGovernorate(address.governorate);
+  const zone = await findActiveZoneByGovernorate(address.governorate, {
+    session,
+  });
   if (!zone) {
     throw new AppError(`We do not deliver to ${address.governorate} yet`, 409);
   }
@@ -144,7 +154,9 @@ export const priceCheckout = async (userId, addressId, couponCode) => {
   let coupon = null;
 
   if (couponCode) {
-    coupon = await getApplicableCoupon(couponCode, subtotal, new Date());
+    coupon = await getApplicableCoupon(couponCode, subtotal, new Date(), {
+      session,
+    });
     discount = calculateDiscount(coupon, subtotal);
   }
 

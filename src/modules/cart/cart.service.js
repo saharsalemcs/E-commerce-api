@@ -144,6 +144,6 @@ export const removeCartItem = async (userId, variantId) => {
   if (result.matchedCount === 0) throw new AppError("Cart item not found", 404);
 };
 
-export const clearCart = async (userId) => {
-  await Cart.updateOne({ userId }, { $set: { items: [] } });
+export const clearCart = async (userId, { session } = {}) => {
+  await Cart.updateOne({ userId }, { $set: { items: [] } }, { session });
 };

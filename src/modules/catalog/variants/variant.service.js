@@ -58,12 +58,13 @@ export const updateVariant = async (actor, productId, variantId, updates) => {
   });
 };
 
-export const findPurchasableVariants = async (variantIds) => {
+export const findPurchasableVariants = async (variantIds, { session } = {}) => {
   const variants = await Variant.find({
     _id: { $in: variantIds },
     isActive: true,
   })
     .select("productId sku size color price stock")
+    .session(session ?? null)
     .lean();
 
   const products = await Product.find({
@@ -71,6 +72,7 @@ export const findPurchasableVariants = async (variantIds) => {
     isActive: true,
   })
     .select("title slug categoryId")
+    .session(session ?? null)
     .lean();
 
   const categories = await Category.find({
@@ -78,6 +80,7 @@ export const findPurchasableVariants = async (variantIds) => {
     isActive: true,
   })
     .select("_id")
+    .session(session ?? null)
     .lean();
 
   const productById = new Map(products.map((p) => [String(p._id), p]));
@@ -104,22 +107,20 @@ export const findPurchasableVariant = async (variantId) => {
   return found.get(String(variantId)) ?? null;
 };
 
-// For DISPLAY only: the name, SKU, size and color of variants, whether they
-// can be bought or not (no isActive filter). It never decides if a variant can
-// be bought: that rule stays in findPurchasableVariants. The cart calls this
-// only for lines that can no longer be bought, so the customer can tell what
-// was removed from the shop.
-// Returns a Map: variantId (string) -> { sku, size, color, productTitle,
-// productSlug }. An id that does not exist at all is missing from the Map.
-export const findVariantDisplayDetails = async (variantIds) => {
+export const findVariantDisplayDetails = async (
+  variantIds,
+  { session } = {},
+) => {
   const variants = await Variant.find({ _id: { $in: variantIds } })
     .select("productId sku size color")
+    .session(session ?? null)
     .lean();
 
   const products = await Product.find({
     _id: { $in: variants.map((v) => v.productId) },
   })
     .select("title slug")
+    .session(session ?? null)
     .lean();
 
   const productById = new Map(products.map((p) => [String(p._id), p]));

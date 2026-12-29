@@ -259,12 +259,15 @@ const couponRejection = (statusCode, reason, message, extra = {}) =>
     { field: "couponCode", message, reason, ...extra },
   ]);
 
-// Returns the coupon when it can be applied to this subtotal, otherwise throws
-// with a distinct `reason`. Unknown code: 404; any other reason: 409.
-// The usage limit is a friendly read only; the guarantee is the conditional
-// update inside the order transaction (P5-T02).
-export const getApplicableCoupon = async (code, subtotal, now = new Date()) => {
-  const coupon = await Coupon.findOne({ code }).lean();
+export const getApplicableCoupon = async (
+  code,
+  subtotal,
+  now = new Date(),
+  { session } = {},
+) => {
+  const coupon = await Coupon.findOne({ code })
+    .session(session ?? null)
+    .lean();
 
   if (!coupon) {
     throw couponRejection(

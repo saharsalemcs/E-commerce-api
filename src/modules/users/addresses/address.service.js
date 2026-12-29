@@ -64,11 +64,13 @@ export const listAddresses = async (userId) => {
   );
 };
 
-export const getUserAddress = async (userId, addressId) => {
+export const getUserAddress = async (userId, addressId, { session } = {}) => {
   const user = await User.findOne({
     _id: userId,
     "addresses._id": addressId,
-  }).select("+addresses");
+  })
+    .select("+addresses")
+    .session(session ?? null);
 
   const address = user?.addresses.id(addressId);
   if (!address) throw new AppError("Address not found", 404);
