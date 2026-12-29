@@ -79,3 +79,11 @@ export const updateCouponBodySchema = z
     isActive: z.boolean().optional(),
   })
   .refine((b) => Object.keys(b).length > 0, "At least one field is required");
+
+export const couponCodeInputSchema = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .min(1)
+  .max(20)
+  .optional();
