@@ -12,6 +12,7 @@ import {
 import mongoose from "mongoose";
 import { deductStockForOrder } from "../catalog/inventory/inventory.service.js";
 import { consumeCoupon } from "../coupons/coupon.service.js";
+import { paginate } from "../../common/utils/pagination.js";
 
 const MAX_ATTEMPTS = 3;
 
@@ -138,4 +139,35 @@ export const createOrder = async (userId, input) => {
     }
   }
   throw new AppError("Could not place the order, please try again", 409);
+};
+
+const toOrderSummary = (order) => ({
+  _id: order._id,
+  orderNumber: order.orderNumber,
+  createdAt: order.createdAt,
+  status: order.status,
+  statusLabel: ORDER_STATUS_LABELS[order.status],
+  itemCount: order.items.reduce((sum, item) => sum + item.quantity, 0),
+  total: order.total,
+  currency: order.currency,
+});
+
+export const listMyOrders = async (userId, { page, limit, status }) => {
+  const filter = { userId, ...(status && { status }) };
+
+  const { items, meta } = await paginate(Order, {
+    filter,
+    select: "orderNumber createdAt status items.quantity total currency",
+    page,
+    limit,
+  });
+
+  return { orders: items.map(toOrderSummary), meta };
+};
+
+export const getMyOrder = async (userId, orderId) => {
+  const order = await Order.findOne({ _id: orderId, userId });
+  if (!order) throw new AppError("Order not found", 404);
+
+  return toOrderResponse(order);
 };

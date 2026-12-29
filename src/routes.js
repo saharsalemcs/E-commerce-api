@@ -16,6 +16,7 @@ import couponAdminRouter from "./modules/coupons/coupon.admin.route.js";
 import cartRouter from "./modules/cart/cart.route.js";
 import checkoutRouter from "./modules/checkout/checkout.route.js";
 import orderRouter from "./modules/orders/order.route.js";
+import myOrderRouter from "./modules/orders/myOrder.route.js";
 
 const router = express.Router();
 
@@ -27,6 +28,7 @@ router.get("/health", (req, res) => {
 router.use("/auth", authRouter);
 router.use("/users", userRouter);
 router.use("/users/me/addresses", addressesRouter);
+router.use("/users/me/orders", myOrderRouter);
 router.use("/categories", categoryRouter);
 router.use("/products", productRouter);
 router.use("/cart", cartRouter);
