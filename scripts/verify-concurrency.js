@@ -22,6 +22,10 @@ const envSchema = z.object({
 
 const COUPON_SCENARIO_STOCK = 20;
 
+// The test product lives alone in this category. The script hides the category
+// when it ends, so it refuses to run on a product from any other one.
+const TEST_CATEGORY_SLUG = "concurrency-test";
+
 const env = envSchema.safeParse(process.env);
 if (!env.success) {
   console.error("Invalid script configuration:");
@@ -76,6 +80,29 @@ const loginCustomer = async (email) => {
 
   return { email, token, addressId: addresses[0].id ?? addresses[0]._id };
 };
+
+const getTestCategoryId = async (adminToken) => {
+  const { product } = await mustSucceed(
+    "GET",
+    `/admin/products/${settings.TEST_PRODUCT_ID}`,
+    { token: adminToken },
+  );
+  if (product.category?.slug !== TEST_CATEGORY_SLUG) {
+    throw new Error(
+      `TEST_PRODUCT_ID must be in the "${TEST_CATEGORY_SLUG}" category`,
+    );
+  }
+
+  return product.category.id;
+};
+
+// An inactive category hides its products from the store, and blocks them in
+// the cart and in orders. It is active only while the scenarios run.
+const setCategoryActive = (adminToken, categoryId, isActive) =>
+  mustSucceed("PATCH", `/admin/categories/${categoryId}`, {
+    token: adminToken,
+    body: { isActive },
+  });
 
 const getStock = async (adminToken) => {
   const { variants } = await mustSucceed(
@@ -243,9 +270,15 @@ const main = async () => {
     customers.push(await loginCustomer(email));
   }
 
+  const categoryId = await getTestCategoryId(adminToken);
   let passed = true;
-  for (const name of names) {
-    passed = (await scenarios[name](adminToken, customers)) && passed;
+  try {
+    await setCategoryActive(adminToken, categoryId, true);
+    for (const name of names) {
+      passed = (await scenarios[name](adminToken, customers)) && passed;
+    }
+  } finally {
+    await setCategoryActive(adminToken, categoryId, false);
   }
 
   console.log(passed ? "\nAll checks passed." : "\nSome checks FAILED.");
