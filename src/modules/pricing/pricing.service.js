@@ -1,5 +1,6 @@
 import AppError from "../../common/errors/AppError.js";
 import { CURRENCY } from "../../common/constants/currency.js";
+import { LINE_ISSUES } from "../../common/constants/lineIssues.js";
 import { Cart } from "../cart/cart.model.js";
 import {
   findPurchasableVariants,
@@ -9,11 +10,6 @@ import { findActiveZoneByGovernorate } from "../shipping/shipping-zone.service.j
 import { getUserAddress } from "../users/addresses/address.service.js";
 import { COUPON_TYPES } from "../coupons/coupon.model.js";
 import { getApplicableCoupon } from "../coupons/coupon.service.js";
-
-export const LINE_ISSUES = Object.freeze({
-  UNAVAILABLE: "unavailable",
-  INSUFFICIENT_STOCK: "insufficient_stock",
-});
 
 export const priceCartLines = (
   cartItems,

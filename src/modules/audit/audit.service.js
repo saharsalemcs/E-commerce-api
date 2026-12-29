@@ -9,11 +9,11 @@ import { AuditLog } from "./audit.model.js";
 // "changed" means for its own data, so it simply does not call this function
 // when nothing changed.
 export const recordAudit = async (
-  { actor, action, entityType, entityId, changes, reason },
+  { actor, action, entityType, entityId, changes, metadata, reason },
   { session } = {},
 ) => {
   const [entry] = await AuditLog.create(
-    [{ actor, action, entityType, entityId, changes, reason }],
+    [{ actor, action, entityType, entityId, changes, metadata, reason }],
     { session },
   );
 

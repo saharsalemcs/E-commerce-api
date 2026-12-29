@@ -27,6 +27,7 @@ const auditLogSchema = new mongoose.Schema(
       required: true,
     },
     changes: { type: mongoose.Schema.Types.Mixed, required: true },
+    metadata: { type: mongoose.Schema.Types.Mixed },
     reason: { type: String, trim: true, maxLength: 300 },
   },
   {

@@ -7,6 +7,7 @@ import {
   AUDIT_ACTIONS,
   AUDIT_ENTITY_TYPES,
 } from "../../../common/constants/audit.js";
+import { LINE_ISSUES } from "../../../common/constants/lineIssues.js";
 
 export const createStockAdjustment = async (
   actor,
@@ -70,4 +71,52 @@ export const createStockAdjustment = async (
 
     return Variant.findById(variantId).session(session);
   });
+};
+
+export const deductStockForOrder = async (
+  { actor, orderId, items },
+  { session },
+) => {
+  for (const { variantId, quantity } of items) {
+    const before = await Variant.findOneAndUpdate(
+      { _id: variantId, stock: { $gte: quantity } },
+      { $inc: { stock: -quantity } },
+      { session, returnDocument: "before" },
+    );
+
+    if (!before) {
+      const current = await Variant.findById(variantId)
+        .select("stock")
+        .session(session);
+      const available = current?.stock ?? 0;
+
+      throw new AppError(
+        "Some items in your cart cannot be ordered right now",
+        409,
+        [
+          {
+            field: `cart.items.${variantId}`,
+            message: `Only ${available} left in stock`,
+            variantId,
+            issue: LINE_ISSUES.INSUFFICIENT_STOCK,
+            availableQuantity: available,
+          },
+        ],
+      );
+    }
+
+    await recordAudit(
+      {
+        actor,
+        action: AUDIT_ACTIONS.STOCK_DEDUCTED_BY_ORDER,
+        entityType: AUDIT_ENTITY_TYPES.VARIANT,
+        entityId: variantId,
+        changes: {
+          stock: { before: before.stock, after: before.stock - quantity },
+        },
+        metadata: { orderId },
+      },
+      { session },
+    );
+  }
 };

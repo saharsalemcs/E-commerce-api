@@ -22,4 +22,6 @@ export const AUDIT_ACTIONS = Object.freeze({
   COUPON_CREATED: "coupon.created",
   COUPON_UPDATED: "coupon.updated",
   COUPON_DEACTIVATED: "coupon.deactivated",
+
+  STOCK_DEDUCTED_BY_ORDER: "stock.deducted_by_order",
 });
