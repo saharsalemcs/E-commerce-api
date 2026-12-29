@@ -7,11 +7,20 @@ import { generateOrderNumber } from "./orderNumber.js";
 import {
   ORDER_STATUSES,
   ORDER_STATUS_LABELS,
+  PAYMENT_STATUSES,
   PAYMENT_STATUS_LABELS,
 } from "./orderConstants.js";
 import mongoose from "mongoose";
-import { deductStockForOrder } from "../catalog/inventory/inventory.service.js";
-import { consumeCoupon } from "../coupons/coupon.service.js";
+import {
+  deductStockForOrder,
+  restoreStockForOrder,
+} from "../catalog/inventory/inventory.service.js";
+import { consumeCoupon, releaseCoupon } from "../coupons/coupon.service.js";
+import { recordAudit } from "../audit/audit.service.js";
+import {
+  AUDIT_ACTIONS,
+  AUDIT_ENTITY_TYPES,
+} from "../../common/constants/audit.js";
 import { paginate } from "../../common/utils/pagination.js";
 
 const MAX_ATTEMPTS = 3;
@@ -51,20 +60,13 @@ const toCouponSnapshot = (coupon) =>
     : undefined;
 
 export const toOrderResponse = (order) => {
-  const {
-    userId,
-    __v,
-    paidById,
-    cancelledById,
-    statusHistory,
-    ...publicFields
-  } = order.toObject();
+  const { statusHistory, ...publicFields } = order.toObject();
 
   return {
     ...publicFields,
     statusLabel: ORDER_STATUS_LABELS[order.status],
     paymentStatusLabel: PAYMENT_STATUS_LABELS[order.paymentStatus],
-    statusHistory: statusHistory.map(({ byId, ...entry }) => entry),
+    statusHistory: statusHistory.map(({ ...entry }) => entry),
   };
 };
 
@@ -168,6 +170,92 @@ export const listMyOrders = async (userId, { page, limit, status }) => {
 export const getMyOrder = async (userId, orderId) => {
   const order = await Order.findOne({ _id: orderId, userId });
   if (!order) throw new AppError("Order not found", 404);
+
+  return toOrderResponse(order);
+};
+
+export const cancelOrder = async ({
+  orderId,
+  actor,
+  allowedStatuses,
+  ownerId,
+  reason,
+}) => {
+  // ownership { _id: "o1", userId: "u1" }
+  const ownership = { _id: orderId, ...(ownerId && { userId: ownerId }) };
+
+  let order;
+
+  await mongoose.connection.transaction(async (session) => {
+    order = await Order.findOneAndUpdate(
+      { ...ownership, status: { $in: allowedStatuses } },
+      {
+        $set: {
+          status: ORDER_STATUSES.CANCELLED,
+          paymentStatus: PAYMENT_STATUSES.VOIDED,
+          cancelledAt: new Date(),
+          cancelledById: actor.id,
+          cancelledByRole: actor.role,
+          cancellationReason: reason,
+        },
+        $push: {
+          statusHistory: {
+            status: ORDER_STATUSES.CANCELLED,
+            byId: actor.id,
+            byRole: actor.role,
+          },
+        },
+      },
+      { session, returnDocument: "after", runValidators: true },
+    );
+
+    if (!order) {
+      const exists = await Order.exists(ownership).session(session);
+      if (!exists) throw new AppError("Order not found", 404);
+      throw new AppError("This order can no longer be cancelled", 409);
+    }
+
+    await restoreStockForOrder(
+      { actor, orderId: order._id, items: order.items },
+      { session },
+    );
+
+    if (order.coupon) {
+      await releaseCoupon(order.coupon.couponId, { session });
+    }
+
+    const entry = {
+      actor,
+      entityType: AUDIT_ENTITY_TYPES.ORDER,
+      entityId: order._id,
+    };
+    await recordAudit(
+      {
+        ...entry,
+        action: AUDIT_ACTIONS.ORDER_STATUS_CHANGED,
+        changes: {
+          status: {
+            before: order.statusHistory.at(-2).status,
+            after: order.status,
+          },
+        },
+      },
+      { session },
+    );
+    await recordAudit(
+      {
+        ...entry,
+        action: AUDIT_ACTIONS.ORDER_PAYMENT_STATUS_CHANGED,
+        changes: {
+          paymentStatus: {
+            before: PAYMENT_STATUSES.PENDING,
+            after: order.paymentStatus,
+          },
+        },
+      },
+      { session },
+    );
+  });
 
   return toOrderResponse(order);
 };

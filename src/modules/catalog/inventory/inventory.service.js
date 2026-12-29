@@ -120,3 +120,32 @@ export const deductStockForOrder = async (
     );
   }
 };
+
+export const restoreStockForOrder = async (
+  { actor, orderId, items },
+  { session },
+) => {
+  for (const { variantId, quantity } of items) {
+    const before = await Variant.findOneAndUpdate(
+      { _id: variantId },
+      { $inc: { stock: quantity } },
+      { session, returnDocument: "before" },
+    );
+
+    if (!before) throw new Error(`Variant ${variantId} of order is missing`);
+
+    await recordAudit(
+      {
+        actor,
+        action: AUDIT_ACTIONS.STOCK_RESTORED_BY_CANCELLATION,
+        entityType: AUDIT_ENTITY_TYPES.VARIANT,
+        entityId: variantId,
+        changes: {
+          stock: { before: before.stock, after: before.stock + quantity },
+        },
+        metadata: { orderId },
+      },
+      { session },
+    );
+  }
+};

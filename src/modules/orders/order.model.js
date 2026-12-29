@@ -203,7 +203,7 @@ const orderSchema = new mongoose.Schema(
     cancelledAt: { type: Date },
     cancelledById: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
     cancelledByRole: { type: String },
-    cancellationReason: { type: String, trim: true },
+    cancellationReason: { type: String, trim: true, maxLength: 300 },
     statusHistory: {
       type: [statusHistorySchema],
       validate: {

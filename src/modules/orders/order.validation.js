@@ -13,3 +13,9 @@ export const createOrderBodySchema = z.strictObject({
 export const myOrdersQuerySchema = paginationQuerySchema.extend({
   status: z.enum(Object.values(ORDER_STATUSES)).optional(),
 });
+
+export const cancelOrderBodySchema = z
+  .strictObject({
+    reason: z.string().trim().max(300).optional(),
+  })
+  .default({});

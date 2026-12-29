@@ -1,5 +1,7 @@
 import { sendSuccess } from "../../common/utils/response.js";
 import * as orderService from "./order.service.js";
+import { CUSTOMER_CANCELLABLE_STATUSES } from "./orderConstants.js";
+
 export const createOrderController = async (req, res) => {
   const order = await orderService.createOrder(req.user.id, req.validated.body);
 
@@ -20,6 +22,18 @@ export const getMyOrderController = async (req, res) => {
     req.user.id,
     req.validated.params.id,
   );
+
+  sendSuccess(res, { data: { order } });
+};
+
+export const cancelMyOrderController = async (req, res) => {
+  const order = await orderService.cancelOrder({
+    orderId: req.validated.params.id,
+    actor: { id: req.user.id, role: req.user.role },
+    allowedStatuses: CUSTOMER_CANCELLABLE_STATUSES,
+    ownerId: req.user.id,
+    reason: req.validated.body.reason,
+  });
 
   sendSuccess(res, { data: { order } });
 };

@@ -343,3 +343,11 @@ export const consumeCoupon = async (couponId, { session }) => {
     throw usageLimitError();
   }
 };
+
+export const releaseCoupon = async (couponId, { session }) => {
+  await Coupon.updateOne(
+    { _id: couponId, usedCount: { $gt: 0 } },
+    { $inc: { usedCount: -1 } },
+    { session },
+  );
+};

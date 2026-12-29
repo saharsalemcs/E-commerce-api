@@ -7,6 +7,11 @@ export const ORDER_STATUSES = Object.freeze({
   CANCELLED: "cancelled",
 });
 
+export const CUSTOMER_CANCELLABLE_STATUSES = Object.freeze([
+  ORDER_STATUSES.PENDING,
+  ORDER_STATUSES.ACCEPTED,
+]);
+
 export const PAYMENT_STATUSES = Object.freeze({
   PENDING: "pending",
   PAID: "paid",
