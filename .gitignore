@@ -9,3 +9,4 @@ claude.md
 
 .env*
 !.env.example
+!.env.concurrency.example
