@@ -91,6 +91,19 @@ Business invariants for the whole phase (brief section 06, adjusted by `01-scope
 
 **Concepts to review:** race conditions; why sequential manual Postman tests cannot show them; `Promise.all` vs `Promise.allSettled` for collecting results.
 
+**Notes: removing the guards (tried 2026-12-29 on a scratch copy of `src`, 5 customers per scenario)**
+
+| Code | Scenario A (stock 1) | Scenario B (coupon limit 1) | Transaction attempts for 10 orders |
+|---|---|---|---|
+| Unchanged | 1 order, stock 0 | 1 order, used count 1 | 25 |
+| Conditional updates removed | 1 order, stock 0 | 1 order, used count 1 | 26 |
+| Conditional updates **and** the read checks in pricing and coupon services removed | 5 orders, stock -4 | 5 orders, used count 5 | 49 |
+
+- Removing only the conditional update does not oversell. Two transactions that write the same document conflict; one is aborted and retried (`TransientTransactionError`), reads the new stock, and the read check rejects it (MongoDB manual 9.0, "Production Considerations", "Drivers API").
+- With both removed, the retry finds nothing that rejects it. A transaction alone does not know the business rule.
+- The conditional update is a second guard: the rule sits on the write itself and does not depend on a read elsewhere in the transaction. The schema `min: 0` does not help, because validators do not run on `$inc` here.
+- A passing run therefore proves the system as a whole, not one guard on its own.
+
 **Definition of done:** both scenarios pass repeatedly, database state is correct, and `/review-task` has returned "Ready".
 
 ---

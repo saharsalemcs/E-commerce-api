@@ -42,6 +42,11 @@
 - Stack: Next.js (App Router), JavaScript, Tailwind CSS. UI language: English. Started as React + Vite and changed to Next.js by the learner on the same day.
 - Frontend tasks that need unfinished backend tasks wait for them.
 
+## Concurrency script (P5-T03, 2026-12-29)
+- **The script has its own env file, `.env.concurrency`, loaded with `node --env-file`.** `.env.concurrency.example` lists the keys. Reason: the script is an HTTP client, not part of the server, so the server config does not carry test accounts. Cost accepted: the script reads `process.env` itself (an exception to "one config place"), validated with Zod. A group in `src/config/index.js` was considered and not chosen.
+- **The auth rate limit is raised through the environment, not in code.** For repeated runs, set a higher `LOGIN_RATE_LIMIT` locally (one run makes 6 logins, the limit is 10 per 15 minutes). Reason: no code change, and production is not affected. Cost accepted: remember to set it back. Saving tokens and `skipSuccessfulRequests` were considered and not chosen.
+- **The test customers, their addresses, the product and the variant are created once, before the script.** The script only logs in. Reason: the register route is rate limited, and the script stays focused on concurrency. Cost accepted: a manual setup step. The script does create a new coupon for each run (a used count never goes back) and deactivates it afterwards.
+
 ## Confirmed in the Understand step (2026-11-22)
 - Cash on Delivery only. The Order has `paymentMethod` and `paymentStatus` fields (default status for COD is pending) so a gateway can be added later without redesigning the Order.
 - Product `images` is an array of URL strings until file upload is learned.
