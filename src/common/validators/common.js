@@ -26,3 +26,8 @@ export const phoneSchema = z
   .string()
   .trim()
   .regex(EGYPT_PHONE_REGEX, "Invalid Egyptian phone number");
+
+export const utcDateTimeSchema = z.iso.datetime().transform((s) => new Date(s));
+
+export const fieldsAreValid = (payload, fields) =>
+  payload.issues.every((issue) => !fields.includes(issue.path?.[0]));

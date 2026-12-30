@@ -5,17 +5,11 @@ import {
   AUDIT_ENTITY_TYPES,
 } from "../../common/constants/audit.js";
 import { paginationQuerySchema } from "../../common/utils/pagination.js";
-import { objectIdSchema } from "../../common/validators/common.js";
-
-// True when none of the given fields already failed its own check. A rule that
-// compares fields must not add a second, confusing error on top of a field
-// that is already invalid.
-const fieldsAreValid = (payload, fields) =>
-  payload.issues.every((issue) => !fields.includes(issue.path?.[0]));
-
-// An ISO 8601 UTC datetime with seconds, for example `2026-12-01T00:00:00Z`.
-// It becomes a Date, so the service never depends on query casting.
-const utcDateTimeSchema = z.iso.datetime().transform((s) => new Date(s));
+import {
+  fieldsAreValid,
+  objectIdSchema,
+  utcDateTimeSchema,
+} from "../../common/validators/common.js";
 
 // GET /admin/audit-logs
 // Pagination params plus the filters of this list. It stays a normal
