@@ -37,3 +37,13 @@ export const cancelMyOrderController = async (req, res) => {
 
   sendSuccess(res, { data: { order } });
 };
+
+export const listOrdersController = async (req, res) => {
+  const { orders, meta } = await orderService.listOrders(req.validated.query);
+  sendSuccess(res, { data: { orders }, meta });
+};
+
+export const getOrderController = async (req, res) => {
+  const order = await orderService.getOrderForStaff(req.validated.params.id);
+  sendSuccess(res, { data: { order } });
+};

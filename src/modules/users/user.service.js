@@ -15,6 +15,14 @@ import { recordAudit } from "../audit/audit.service.js";
 import { User } from "./user.model.js";
 import { generateToken } from "../../common/utils/token.js";
 
+export const findUserIdByEmail = async (email) =>
+  (await User.exists({ email }))?._id ?? null;
+
+export const findUsersByIds = async (ids) =>
+  User.find({ _id: { $in: ids } })
+    .select("name email phone")
+    .lean();
+
 // Creates a staff account. No token is returned: the admin is creating the
 // account for someone else, who logs in with their own credentials.
 export const createStaffUser = async ({

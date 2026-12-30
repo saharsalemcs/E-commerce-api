@@ -17,6 +17,7 @@ import cartRouter from "./modules/cart/cart.route.js";
 import checkoutRouter from "./modules/checkout/checkout.route.js";
 import orderRouter from "./modules/orders/order.route.js";
 import myOrderRouter from "./modules/orders/myOrder.route.js";
+import orderAdminRoutes from "./modules/orders/order.admin.route.js";
 
 const router = express.Router();
 
@@ -46,5 +47,6 @@ router.use(
 );
 router.use("/admin/shipping-zones", shippingZoneAdminRouter);
 router.use("/admin/coupons", couponAdminRouter);
+router.use("/admin/orders", orderAdminRoutes);
 
 export default router;

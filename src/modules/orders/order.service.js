@@ -7,7 +7,9 @@ import { generateOrderNumber } from "./orderNumber.js";
 import {
   ORDER_STATUSES,
   ORDER_STATUS_LABELS,
+  PAYMENT_METHODS,
   PAYMENT_STATUSES,
+  STAFF_TRANSITIONS,
   PAYMENT_STATUS_LABELS,
 } from "./orderConstants.js";
 import mongoose from "mongoose";
@@ -22,6 +24,7 @@ import {
   AUDIT_ENTITY_TYPES,
 } from "../../common/constants/audit.js";
 import { paginate } from "../../common/utils/pagination.js";
+import { findUserIdByEmail, findUsersByIds } from "../users/user.service.js";
 
 const MAX_ATTEMPTS = 3;
 
@@ -258,4 +261,89 @@ export const cancelOrder = async ({
   });
 
   return toOrderResponse(order);
+};
+
+const toQueueRow = (order, customer) => ({
+  _id: order._id,
+  orderNumber: order.orderNumber,
+  createdAt: order.createdAt,
+  status: order.status,
+  statusLabel: ORDER_STATUS_LABELS[order.status],
+  paymentStatus: order.paymentStatus,
+  paymentStatusLabel: PAYMENT_STATUS_LABELS[order.paymentStatus],
+  total: order.total,
+  currency: order.currency,
+  customer: customer
+    ? { _id: customer._id, name: customer.name, email: customer.email }
+    : null,
+});
+
+export const listOrders = async ({
+  page,
+  limit,
+  status,
+  paymentStatus,
+  from,
+  to,
+  orderNumber,
+  email,
+  userId,
+  sort,
+}) => {
+  const filter = {
+    ...(status && { status: { $in: status } }),
+    ...(paymentStatus && { paymentStatus }),
+    ...(orderNumber && { orderNumber }),
+    ...(userId && { userId }),
+    ...((from || to) && {
+      createdAt: { ...(from && { $gte: from }), ...(to && { $lte: to }) },
+    }),
+  };
+
+  if (email) {
+    const id = await findUserIdByEmail(email);
+    const matches = id && (!userId || String(id) === userId);
+    filter.userId = matches ? id : { $in: [] };
+  }
+  const direction = sort === "newest" ? -1 : 1;
+  const { items, meta } = await paginate(Order, {
+    filter,
+    page,
+    limit,
+    sort: { createdAt: direction, _id: direction },
+    select: "orderNumber userId createdAt status paymentStatus total currency",
+  });
+
+  const users = await findUsersByIds(items.map((order) => order.userId));
+  const userById = new Map(users.map((u) => [String(u._id), u]));
+
+  return {
+    orders: items.map((o) => toQueueRow(o, userById.get(String(o.userId)))),
+    meta,
+  };
+};
+
+export const getOrderForStaff = async (orderId) => {
+  const order = await Order.findById(orderId);
+  if (!order) throw new AppError("Order not found", 404);
+
+  const [customer] = await findUsersByIds([order.userId]);
+  const canMarkPaid =
+    order.status === ORDER_STATUSES.DELIVERED &&
+    order.paymentMethod === PAYMENT_METHODS.COD &&
+    order.paymentStatus === PAYMENT_STATUSES.PENDING;
+
+  return {
+    ...toOrderResponse(order),
+    customer: customer
+      ? {
+          _id: customer._id,
+          name: customer.name,
+          email: customer.email,
+          phone: customer.phone,
+        }
+      : null,
+    allowedTransitions: STAFF_TRANSITIONS[order.status],
+    allowedPaymentTransitions: canMarkPaid ? [PAYMENT_STATUSES.PAID] : [],
+  };
 };
